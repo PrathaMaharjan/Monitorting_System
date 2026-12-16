@@ -16,6 +16,18 @@
     "start": "npm run start -w @monitor/web",
     "start:worker": "npm run start -w @monitor/worker",
     "lint": "npm run lint --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc --noEmit --strict --skipLibCheck --target es2022 --module nodenext scripts/init.mts scripts/check.mts",
+    "infra:init": "node --experimental-strip-types scripts/init.mts",
+    "infra:up": "docker compose --env-file .env -f docker/docker-compose.yml up -d --wait --wait-timeout 100",
+    "infra:status": "docker compose --env-file .env -f docker/docker-compose.yml ps",
+    "infra:down": "docker compose --env-file .env -f docker/docker-compose.yml down",
+    "infra:check": "node --experimental-strip-types --env-file=.env scripts/check.mts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "ioredis": "^5.11.1",
+    "pg": "^8.23.1",
+    "typescript": "^5.9.3"
   }
 }
