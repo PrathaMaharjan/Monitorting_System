@@ -21,25 +21,25 @@ npm run dev:worker
 
 Stop the web server with Ctrl+C. The worker should continue emitting JSON heartbeat events. Stop the worker separately with Ctrl+C.
 
-## Local PostgreSQL and Redis
+## Neon PostgreSQL and local Redis
 
-Install Docker with Compose v2.20 or newer and start the Linux container engine. On Windows, use [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/). After `npm ci`, run these from the repository root.
+Run `npm run infra:init` after `npm ci`. This creates a Git-ignored root `.env` with a random Redis password and preserves any existing file.
+
+In the [Neon console](https://console.neon.tech/), open your project, choose **Connect**, select the development branch, database and role, and enable connection pooling. Copy the complete PostgreSQL URL into `DATABASE_URL` in the root `.env`. Add the key if upgrading from the previous local setup. Leave the TLS options in place. Never commit the URL or expose it to browser code.
+
+Run `npm run db:check` to test Neon without Docker. It verifies the server certificate and runs `SELECT 1`. Expect `Neon PostgreSQL OK`. The old POSTGRES_* settings are ignored. No migrations run in this step.
+
+Docker is only needed for Redis. With Docker Desktop running in Linux container mode, run:
 
 ```sh
-npm run infra:init
 npm run infra:up
 npm run infra:status
 npm run infra:check
 ```
 
-- `infra:init` creates a Git-ignored root `.env` with independent random passwords. It preserves an existing file. Compare existing settings with `.env.example` and fill any missing values. Keep passwords private.
-- `infra:up` starts PostgreSQL 18 and Redis 8 and waits for both health checks. The host ports bind only to 127.0.0.1. To avoid a conflict, change `POSTGRES_PORT` (15432) or `REDIS_PORT` (16379) in `.env`.
-- `infra:check` runs an authenticated SQL query and Redis PING from Node. Expect `PostgreSQL OK` and `Redis OK`. Any failure sets a nonzero exit code. Shell variables override values in `.env`.
-- `POSTGRES_USER` and `POSTGRES_DB` default to `monitor` and `monitoring`. PostgreSQL applies those settings and `POSTGRES_PASSWORD` on first initialization. Keep the original credentials when reusing a volume. `REDIS_PASSWORD` authenticates the local Redis service.
+The combined check tests Neon and Redis. Redis binds to 127.0.0.1 on REDIS_PORT (default 16379) and uses REDIS_PASSWORD. Shell variables override the root `.env`. Redis uses append-only persistence and a no-eviction policy for future queue jobs.
 
-Run `npm run infra:down` to stop the services and keep both named volumes. Repeat `infra:up` and `infra:check` to verify a restart. Avoid `down -v` as it deletes the data. Redis uses append-only persistence and a no-eviction policy for future queue jobs.
-
-This configuration is for development only. The web starter and worker heartbeat still run independently of these services. No schema migrations or queue jobs are required at this stage.
+Run `npm run infra:down` to stop local Redis while keeping its volume. This does not affect Neon. The web starter and worker heartbeat can still run independently of both services.
 
 ## Verification
 

@@ -1,57 +1,67 @@
 import pg from "pg";
 import { Redis } from "ioredis";
 
-function required(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`Missing ${name} in .env`);
-  return value;
+async function checkDatabase() {
+  const value = process.env.DATABASE_URL?.trim();
+  if (!value) throw new Error("Set DATABASE_URL in the root .env");
+  const url = new URL(value);
+  if (!["postgres:", "postgresql:"].includes(url.protocol) ||
+      !url.hostname.endsWith(".neon.tech") || !url.password || !url.username) {
+    throw new Error("Use the connection string from Neon");
+  }
+  // Enforce certificate verification even if the copied URL uses sslmode=require.
+  url.searchParams.set("sslmode", "verify-full");
+  const db = new pg.Client({
+    connectionString: url.toString(),
+    enableChannelBinding: true,
+    connectionTimeoutMillis: 15000,
+    query_timeout: 5000,
+  });
+  try {
+    await db.connect();
+    const { rows } = await db.query("SELECT 1 AS ok");
+    if (rows[0]?.ok !== 1) throw new Error();
+  } finally {
+    await db.end();
+  }
 }
 
-const host = "127.0.0.1";
-const db = new pg.Client({
-  host,
-  port: Number(process.env.POSTGRES_PORT ?? 15432),
-  user: required("POSTGRES_USER"),
-  database: required("POSTGRES_DB"),
-  password: required("POSTGRES_PASSWORD"),
-  connectionTimeoutMillis: 5000,
-  query_timeout: 5000,
-});
-const redis = new Redis({
-  host,
-  port: Number(process.env.REDIS_PORT ?? 16379),
-  password: required("REDIS_PASSWORD"),
-  lazyConnect: true,
-  retryStrategy: () => null,
-  connectTimeout: 5000,
-  commandTimeout: 5000,
-});
-redis.on("error", () => {}); // Report failures through the awaited commands below.
+async function checkRedis() {
+  const password = process.env.REDIS_PASSWORD;
+  if (!password) throw new Error("Set REDIS_PASSWORD");
+  const redis = new Redis({
+    host: "127.0.0.1",
+    port: Number(process.env.REDIS_PORT ?? 16379),
+    password,
+    lazyConnect: true,
+    retryStrategy: () => null,
+    connectTimeout: 5000,
+    commandTimeout: 5000,
+  });
+  redis.on("error", () => {}); // Handle errors through the awaited commands.
+  try {
+    await redis.connect();
+    if (await redis.ping() !== "PONG") throw new Error();
+  } finally {
+    redis.disconnect();
+  }
+}
 
-async function check(name: string, test: () => Promise<void>) {
+async function check(name: string, test: () => Promise<void>, hint: string) {
   try {
     await test();
     console.log(`${name} OK`);
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    console.error(`${name} failed (${code ?? "check service status and .env"})`);
+  } catch {
+    // Connection errors can include the URL or password.
+    console.error(`${name} failed. ${hint}`);
     process.exitCode = 1;
   }
 }
 
-try {
-  await Promise.all([
-    check("PostgreSQL", async () => {
-      await db.connect();
-      const { rows } = await db.query("SELECT 1 AS ok");
-      if (rows[0]?.ok !== 1) throw new Error();
-    }),
-    check("Redis", async () => {
-      await redis.connect();
-      if (await redis.ping() !== "PONG") throw new Error();
-    }),
-  ]);
-} finally {
-  redis.disconnect();
-  await db.end();
+const checks = [
+  check("Neon PostgreSQL", checkDatabase, "Check DATABASE_URL in the root .env and network access."),
+];
+if (!process.argv.includes("--db-only")) {
+  checks.push(check("Redis", checkRedis, "Check Docker and REDIS_PASSWORD."));
 }
+await Promise.all(checks);

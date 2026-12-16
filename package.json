@@ -21,7 +21,8 @@
     "infra:up": "docker compose --env-file .env -f docker/docker-compose.yml up -d --wait --wait-timeout 100",
     "infra:status": "docker compose --env-file .env -f docker/docker-compose.yml ps",
     "infra:down": "docker compose --env-file .env -f docker/docker-compose.yml down",
-    "infra:check": "node --experimental-strip-types --env-file=.env scripts/check.mts"
+    "infra:check": "node --experimental-strip-types --env-file=.env scripts/check.mts",
+    "db:check": "node --experimental-strip-types --env-file=.env scripts/check.mts --db-only"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
