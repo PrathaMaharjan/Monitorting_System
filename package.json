@@ -1,0 +1,21 @@
+{
+  "name": "website-monitoring-system",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.17.0"
+  },
+  "scripts": {
+    "dev": "npm run dev -w @monitor/web",
+    "dev:worker": "npm run dev -w @monitor/worker",
+    "build": "npm run build --workspaces --if-present",
+    "start": "npm run start -w @monitor/web",
+    "start:worker": "npm run start -w @monitor/worker",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  }
+}
