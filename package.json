@@ -23,7 +23,8 @@
     "infra:down": "docker compose --env-file .env -f docker/docker-compose.yml down",
     "infra:check": "node --experimental-strip-types --env-file=.env scripts/check.mts",
     "db:check": "node --experimental-strip-types --env-file=.env scripts/check.mts --db-only",
-    "db:migrate": "node --experimental-strip-types --env-file=.env packages/database/migrate.mts"
+    "db:migrate": "node --experimental-strip-types --env-file=.env packages/database/migrate.mts",
+    "scheduler:register": "npm run scheduler -w @monitor/worker"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

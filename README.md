@@ -1,6 +1,6 @@
 # Centralized Website Monitoring System
 
-This TypeScript monorepo currently contains the Next.js starter and an independent Node.js worker. The worker logs its startup and emits a process heartbeat every 60 seconds. A heartbeat only shows that the process is running. Website checks, scheduling, storage, authentication and alerts are still pending.
+This TypeScript monorepo currently contains the Next.js starter and an independent Node.js worker. The worker consumes BullMQ jobs from Redis. A scheduled system heartbeat verifies the queue pipeline. Website checks, authentication and alerts are still pending.
 
 ## Local setup
 
@@ -13,13 +13,14 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:3000 to see the starter page. In a second terminal at the repository root, start the worker in watch mode.
+Open http://localhost:3000 to see the starter page. Register the recurring queue job once, then start the worker in another terminal from the repository root.
 
 ```sh
+npm run scheduler:register
 npm run dev:worker
 ```
 
-Stop the web server with Ctrl+C. The worker should continue emitting JSON heartbeat events. Stop the worker separately with Ctrl+C.
+The worker logs `job-completed` when it processes a scheduled heartbeat. Registering again updates the same BullMQ Job Scheduler. Stop the worker separately with Ctrl+C.
 
 ## Neon PostgreSQL and local Redis
 
@@ -39,7 +40,7 @@ npm run infra:check
 
 The combined check tests Neon and Redis. Redis binds to 127.0.0.1 on REDIS_PORT (default 16379) and uses REDIS_PASSWORD. Shell variables override the root `.env`. Redis uses append-only persistence and a no-eviction policy for future queue jobs.
 
-Run `npm run infra:down` to stop local Redis while keeping its volume. This does not affect Neon. The web starter and worker heartbeat can still run independently of both services.
+Run `npm run infra:down` to stop local Redis while keeping its volume. This does not affect Neon. The web starter can run independently. The queue worker requires Redis.
 
 ## Database schema
 
@@ -64,6 +65,6 @@ Lint runs ESLint on the web app. Type checking and production builds cover both 
 - `apps/web` contains the Next.js App Router application with React and Tailwind CSS.
 - `apps/worker` contains the standalone Node.js process. Development uses Node's TypeScript stripping. Production runs compiled JavaScript from `dist/`.
 - `docker` contains the local Compose file and `scripts` contains setup and connection checks.
-- `packages/database` and `packages/shared` reserve space for later steps.
+- `packages/database` contains the versioned Neon schema. `packages/shared` is reserved for later steps.
 
 Use the root package-lock.json for both workspaces. To add a dependency to one app, run `npm install <package> -w @monitor/web` or `npm install <package> -w @monitor/worker`.
