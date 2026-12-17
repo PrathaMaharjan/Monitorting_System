@@ -41,6 +41,14 @@ The combined check tests Neon and Redis. Redis binds to 127.0.0.1 on REDIS_PORT 
 
 Run `npm run infra:down` to stop local Redis while keeping its volume. This does not affect Neon. The web starter and worker heartbeat can still run independently of both services.
 
+## Database schema
+
+With `DATABASE_URL` set in the private root `.env`, apply schema changes with `npm run db:migrate`. The command runs numbered SQL files from `packages/database/migrations` in order. It records a SHA-256 checksum in `schema_migrations`, skips versions already applied, and rejects changes to an applied file. Each migration runs in a transaction, with a database advisory lock to serialize concurrent migration processes.
+
+The initial migration creates organizations, users, memberships, clients, projects, websites, monitors, check results, incidents, incident events, notification channels and deliveries, maintenance windows, and audit logs. UUID defaults, UTC-compatible `timestamptz` columns, foreign keys, status checks, and query indexes are included. A partial unique index allows one active incident per monitor. No application records are seeded. Add future changes as new numbered migration files.
+
+Run `npm run db:check` to test connectivity. The migration command changes the configured Neon database, so check the destination in your private `.env` before running it.
+
 ## Verification
 
 ```sh

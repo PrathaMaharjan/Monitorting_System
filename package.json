@@ -16,13 +16,14 @@
     "start": "npm run start -w @monitor/web",
     "start:worker": "npm run start -w @monitor/worker",
     "lint": "npm run lint --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present && tsc --noEmit --strict --skipLibCheck --target es2022 --module nodenext scripts/init.mts scripts/check.mts",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc --noEmit --strict --skipLibCheck --target es2022 --module nodenext scripts/init.mts scripts/check.mts packages/database/migrate.mts",
     "infra:init": "node --experimental-strip-types scripts/init.mts",
     "infra:up": "docker compose --env-file .env -f docker/docker-compose.yml up -d --wait --wait-timeout 100",
     "infra:status": "docker compose --env-file .env -f docker/docker-compose.yml ps",
     "infra:down": "docker compose --env-file .env -f docker/docker-compose.yml down",
     "infra:check": "node --experimental-strip-types --env-file=.env scripts/check.mts",
-    "db:check": "node --experimental-strip-types --env-file=.env scripts/check.mts --db-only"
+    "db:check": "node --experimental-strip-types --env-file=.env scripts/check.mts --db-only",
+    "db:migrate": "node --experimental-strip-types --env-file=.env packages/database/migrate.mts"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
