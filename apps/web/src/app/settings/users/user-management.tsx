@@ -28,22 +28,22 @@ export default function UserManagement({ initialUsers, currentUserId }: { initia
     setMessage("Role updated");
   }
 
-  return <main className="mx-auto max-w-4xl space-y-8 px-6 py-12">
-    <h1 className="text-2xl font-semibold">Users</h1>
-    <p role="status">{message}</p>
-    <table className="w-full text-left"><thead><tr><th>Name</th><th>Email</th><th>Role</th></tr></thead><tbody>
+  return <>
+    <div className="page-heading"><div><h1>Team</h1><p>Manage accounts and roles in your workspace.</p></div></div>
+    {message && <p role="status">{message}</p>}
+    <div className="panel table-scroll"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th></tr></thead><tbody>
       {users.map((member) => <tr key={member.id} className="border-t"><td className="py-3">{member.name}</td><td>{member.email}</td><td>
         <select aria-label={`Role for ${member.name}`} value={member.role} disabled={member.id === currentUserId} onChange={(event) => changeRole(member.id, event.target.value)}>
           {roles.map((role) => <option key={role} value={role}>{role}</option>)}
         </select>
       </td></tr>)}
-    </tbody></table>
-    <form onSubmit={addUser} className="grid gap-4 rounded border p-5"><h2 className="font-semibold">Add user</h2>
+    </tbody></table></div>
+    <form onSubmit={addUser} className="panel team-form"><h2 className="font-semibold">Add user</h2>
       <label>Name<input className="block w-full rounded border p-2" name="name" required /></label>
       <label>Email<input className="block w-full rounded border p-2" name="email" type="email" required /></label>
-      <label>Temporary password<input className="block w-full rounded border p-2" name="password" type="password" minLength={12} required /></label>
+      <label>Password (12 characters minimum)<input className="block w-full rounded border p-2" name="password" type="password" minLength={12} required /></label>
       <label>Role<select className="block w-full rounded border p-2" name="role">{roles.map((role) => <option key={role}>{role}</option>)}</select></label>
-      <button className="rounded bg-black px-4 py-2 text-white">Add user</button>
+      <button className="primary-button">Add user</button>
     </form>
-  </main>;
+  </>;
 }

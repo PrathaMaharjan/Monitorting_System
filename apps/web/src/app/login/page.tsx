@@ -1,32 +1,57 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { Activity, ArrowRight, Eye, EyeOff, Globe2, ShieldCheck } from "lucide-react";
+import { Brand } from "@/components/workspace";
 
 export default function LoginPage() {
   const router = useRouter();
   const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const [visible, setVisible] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setPending(true);
     const values = new FormData(event.currentTarget);
-    const response = await fetch("/api/auth/login", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: values.get("email"), password: values.get("password") }),
-    });
-    if (!response.ok) { setError("Invalid email or password"); return; }
-    router.replace("/dashboard");
-    router.refresh();
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: values.get("email"), password: values.get("password") }),
+      });
+      if (!response.ok) {
+        setError(response.status === 401 ? "Check your email and password and try again." : "Sign-in is unavailable. Try again shortly.");
+        return;
+      }
+      router.replace("/dashboard");
+      router.refresh();
+    } catch {
+      setError("Could not connect. Try again shortly.");
+    } finally {
+      setPending(false);
+    }
   }
 
-  return <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-6">
-    <h1 className="mb-6 text-2xl font-semibold">Sign in</h1>
-    <form onSubmit={submit} className="space-y-4">
-      <label className="block">Email<input name="email" type="email" required autoComplete="username" className="mt-1 w-full rounded border p-2" /></label>
-      <label className="block">Password<input name="password" type="password" required autoComplete="current-password" className="mt-1 w-full rounded border p-2" /></label>
-      {error && <p role="alert" className="text-red-700">{error}</p>}
-      <button className="rounded bg-black px-4 py-2 text-white">Sign in</button>
-    </form>
+  return <main className="login-layout">
+    <section className="login-side">
+      <Brand />
+      <div className="login-intro"><Activity size={34} /><h2>Website health,<br />in one place.</h2><p>See how your sites are performing and track incidents across your team’s workspace.</p>
+        <div className="login-feature"><Globe2 size={18} /> Website monitoring</div><div className="login-feature"><ShieldCheck size={18} /> Organization access</div>
+      </div>
+    </section>
+    <section className="login-main"><div className="login-form">
+      <span className="login-mobile-brand"><Brand /></span>
+      <h1>Sign in</h1><p>Enter your work email and password to continue.</p>
+      <form onSubmit={submit}>
+        <label htmlFor="email">Work email</label><input id="email" name="email" type="email" placeholder="you@company.com" required autoComplete="username" />
+        <label htmlFor="password">Password</label><div className="password-field"><input id="password" name="password" type={visible ? "text" : "password"} required autoComplete="current-password" />
+          <button type="button" className="icon-button" aria-label={visible ? "Hide password" : "Show password"} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <button className="primary-button" disabled={pending}>{pending ? "Signing in…" : "Sign in"} <ArrowRight size={17} /></button>
+      </form>
+      <p className="login-help">Need access? Contact your workspace administrator.</p>
+    </div></section>
   </main>;
 }

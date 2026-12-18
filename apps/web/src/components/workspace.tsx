@@ -1,0 +1,33 @@
+import Link from "next/link";
+import { Activity, Bell, Globe2, LayoutDashboard, LogOut, Users } from "lucide-react";
+import type { ReactNode } from "react";
+import type { UserSession } from "@/lib/auth";
+
+export function Brand() {
+  return <span className="brand"><span className="brand-mark"><Activity size={21} /></span> Sitewatch</span>;
+}
+
+export function Workspace({ user, organization, section, children }: {
+  user: UserSession; organization: string; section: "Overview" | "Team"; children: ReactNode;
+}) {
+  return <div className="workspace">
+    <aside className="sidebar">
+      <Link href="/dashboard" className="brand-link"><Brand /></Link>
+      <div className="workspace-label"><span className="workspace-avatar">{organization.slice(0, 1).toUpperCase()}</span><div><strong>{organization}</strong><small>Workspace</small></div></div>
+      <nav aria-label="Workspace">
+        <p className="nav-label">Monitoring</p>
+        <Link href="/dashboard" aria-current={section === "Overview" ? "page" : undefined}><LayoutDashboard size={17} /> Overview</Link>
+        <Link href="/dashboard#monitors"><Globe2 size={17} /> Monitors</Link>
+        <Link href="/dashboard#incidents"><Bell size={17} /> Incidents</Link>
+        {user.role === "administrator" && <><p className="nav-label">Settings</p><Link href="/settings/users" aria-current={section === "Team" ? "page" : undefined}><Users size={17} /> Team</Link></>}
+      </nav>
+      <div className="sidebar-account"><span className="workspace-avatar">{user.name.slice(0, 1).toUpperCase()}</span><div><strong>{user.name}</strong><small>{user.role}</small></div>
+        <form method="post" action="/api/auth/logout"><button className="icon-button" aria-label="Sign out" title="Sign out"><LogOut size={17} /></button></form>
+      </div>
+    </aside>
+    <div className="workspace-body">
+      <header className="topbar"><span>Workspace <span className="breadcrumb-divider">/</span> <strong>{section}</strong></span><span className="topbar-org">{organization}</span></header>
+      <main className="content">{children}</main>
+    </div>
+  </div>;
+}
