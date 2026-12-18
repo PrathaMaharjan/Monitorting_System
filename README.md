@@ -75,4 +75,3 @@ Run `npm run db:migrate` to create the `sessions` table. Then set `ADMIN_EMAIL`,
 Start the web app with `npm run dev`. Visit `/login`, sign in, and open `/dashboard`. `POST /api/auth/login` creates a seven-day HTTP-only session cookie. `GET /api/auth/me` returns the signed-in user and their organization role. `POST /api/auth/logout` deletes the session. The dashboard checks its session on the server for every request.
 
 The bootstrap command rejects a second administrator setup once a membership exists. User management, role-specific authorization and login rate limiting are planned for the next foundation step.
-
