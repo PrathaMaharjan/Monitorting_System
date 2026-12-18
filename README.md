@@ -68,3 +68,11 @@ Lint runs ESLint on the web app. Type checking and production builds cover both 
 - `packages/database` contains the versioned Neon schema. `packages/shared` is reserved for later steps.
 
 Use the root package-lock.json for both workspaces. To add a dependency to one app, run `npm install <package> -w @monitor/web` or `npm install <package> -w @monitor/worker`.
+## Authentication
+
+Run `npm run db:migrate` to create the `sessions` table. Then set `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` (at least 12 characters), and `ORG_NAME` in the private root `.env`. Run `npm run auth:bootstrap` once to create the first organization and administrator. Remove the bootstrap variables from `.env` after the command succeeds. The password is stored as a salted scrypt hash.
+
+Start the web app with `npm run dev`. Visit `/login`, sign in, and open `/dashboard`. `POST /api/auth/login` creates a seven-day HTTP-only session cookie. `GET /api/auth/me` returns the signed-in user and their organization role. `POST /api/auth/logout` deletes the session. The dashboard checks its session on the server for every request.
+
+The bootstrap command rejects a second administrator setup once a membership exists. User management, role-specific authorization and login rate limiting are planned for the next foundation step.
+
