@@ -21,6 +21,11 @@ export default function LoginPage() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: values.get("email"), password: values.get("password") }),
       });
+      if (response.status === 429) {
+        const seconds = Number(response.headers.get("Retry-After")) || 60;
+        setError(`Too many sign-in attempts. Try again in ${seconds} seconds.`);
+        return;
+      }
       if (!response.ok) {
         setError(response.status === 401 ? "Check your email and password and try again." : "Sign-in is unavailable. Try again shortly.");
         return;
