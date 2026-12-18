@@ -18,8 +18,11 @@ export async function POST(request: Request) {
   const valid = await verifyPassword(password, result.rows[0]?.password_hash ?? fakeHash);
   if (!valid || !result.rows.length) return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
 
+  const membership = await db.query("SELECT organization_id FROM organization_members WHERE user_id = $1 ORDER BY created_at, organization_id LIMIT 1", [result.rows[0].id]);
+  if (!membership.rows.length) return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
+
   const token = randomBytes(32).toString("hex");
-  await db.query("INSERT INTO sessions (user_id, token_hash, expires_at) VALUES ($1, $2, now() + interval '7 days')", [result.rows[0].id, tokenHash(token)]);
+  await db.query("INSERT INTO sessions (user_id, organization_id, token_hash, expires_at) VALUES ($1, $2, $3, now() + interval '7 days')", [result.rows[0].id, membership.rows[0].organization_id, tokenHash(token)]);
   const response = NextResponse.json({ ok: true });
   response.cookies.set(cookieName, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: sessionAge });
   return response;
