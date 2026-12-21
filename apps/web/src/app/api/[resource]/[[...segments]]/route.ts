@@ -43,7 +43,7 @@ async function mutate(request: Request, context: Context, action: "create" | "up
       const removed = await changeCatalog(resource, user.organization_id, user.id, { action, id });
       return removed ? new Response(null, { status: 204 }) : fail("Not found", 404);
     }
-    const input = parseCatalog(resource, await request.json().catch(() => null));
+    const input = parseCatalog(resource, await request.json().catch(() => null), action === "update");
     if (!input) return fail("Check the required fields and use an HTTP or HTTPS URL for websites.", 400);
     const changed = await changeCatalog(resource, user.organization_id, user.id,
       id ? { action: "update", id, input } : { action: "create", input });

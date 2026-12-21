@@ -1,11 +1,12 @@
 import { Activity, ArrowDownRight, Bell, CheckCircle2, Clock3, Globe2, Minus, Radio } from "lucide-react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Workspace } from "@/components/workspace";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 
-type Monitor = { id: string; name: string; website: string; type: string; last_status: string | null; is_enabled: boolean; last_checked_at: Date | null };
+type Monitor = { id: string; name: string; website: string; type: string; last_status: string | null; is_enabled: boolean; last_checked_at: Date | null; http_status: number | null; response_time_ms: number | null };
 type Incident = { id: string; title: string; severity: string; status: string; started_at: Date };
 type Summary = { total: number; enabled: number; checks: number; successful: number; response: number | null; incidents: number };
 const time = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
@@ -20,14 +21,17 @@ async function DashboardContent() {
   const params = [user.organization_id];
   const [org, summary, monitors, incidents, trend] = await Promise.all([
     db.query<{ name: string }>("SELECT name FROM organizations WHERE id = $1", params),
-    db.query<Summary>(`WITH scoped AS (SELECT m.id, m.is_enabled ${scope})
+    db.query<Summary>(`WITH scoped AS (SELECT m.id, (m.is_enabled AND w.is_active) AS is_enabled ${scope})
       SELECT (SELECT count(*)::int FROM scoped) total,
       (SELECT count(*)::int FROM scoped WHERE is_enabled) enabled,
       count(r.id)::int checks, (count(*) FILTER (WHERE r.status = 'success'))::int successful,
       round(avg(r.response_time_ms))::int response,
       (SELECT count(*)::int FROM incidents i JOIN scoped s ON s.id = i.monitor_id WHERE i.status <> 'resolved') incidents
       FROM check_results r JOIN scoped s ON s.id = r.monitor_id WHERE r.checked_at >= now() - interval '24 hours'`, params),
-    db.query<Monitor>(`SELECT m.id, m.name, w.name AS website, m.type, m.last_status, m.is_enabled, m.last_checked_at
+    db.query<Monitor>(`SELECT m.id, m.name, w.name AS website, m.type, m.last_status,
+      (m.is_enabled AND w.is_active) AS is_enabled, m.last_checked_at,
+      (SELECT r.http_status FROM check_results r WHERE r.monitor_id = m.id AND r.checked_at = m.last_checked_at LIMIT 1) AS http_status,
+      (SELECT r.response_time_ms FROM check_results r WHERE r.monitor_id = m.id AND r.checked_at = m.last_checked_at LIMIT 1) AS response_time_ms
       ${scope} ORDER BY m.last_checked_at DESC NULLS LAST, m.name, m.id LIMIT 8`, params),
     db.query<Incident>(`SELECT i.id, i.title, i.severity, i.status, i.started_at FROM incidents i
       JOIN (SELECT m.id ${scope}) s ON s.id = i.monitor_id
@@ -59,9 +63,9 @@ async function DashboardContent() {
       </section>
     </div>
     <section className="panel" id="monitors"><div className="panel-heading"><div><h2>Monitors</h2><p>Latest check status across your websites</p></div><span className="time-chip">{stats.total} total</span></div>
-      {monitors.rows.length ? <div className="table-scroll"><table><thead><tr><th>Monitor</th><th>Website</th><th>Type</th><th>Status</th><th>Last check (UTC)</th></tr></thead><tbody>
-        {monitors.rows.map((monitor) => <tr key={monitor.id}><td><strong>{monitor.name}</strong></td><td>{monitor.website}</td><td className="uppercase">{monitor.type}</td><td><span className={`status-pill ${monitor.is_enabled ? (monitor.last_status ?? "waiting") : "waiting"}`}>{monitor.is_enabled ? (monitor.last_status ?? "Awaiting check") : "Paused"}</span></td><td>{monitor.last_checked_at ? time.format(monitor.last_checked_at) : <Minus size={15} aria-label="No check yet" />}</td></tr>)}
-      </tbody></table></div> : <div className="empty"><Radio size={23} /><strong>No monitors configured</strong><span>Configured website checks will appear here.</span></div>}
+      {monitors.rows.length ? <div className="table-scroll"><table><thead><tr><th>Monitor</th><th>Website</th><th>Type</th><th>Status</th><th>HTTP code</th><th>Response time</th><th>Last check (UTC)</th></tr></thead><tbody>
+        {monitors.rows.map((monitor) => <tr key={monitor.id}><td><strong>{monitor.name}</strong></td><td>{monitor.website}</td><td className="uppercase">{monitor.type}</td><td><span className={`status-pill ${monitor.is_enabled ? (monitor.last_status ?? "waiting") : "waiting"}`}>{monitor.is_enabled ? (monitor.last_status ?? "Awaiting check") : "Paused"}</span></td><td>{monitor.http_status ?? "—"}</td><td>{monitor.response_time_ms === null ? "—" : `${monitor.response_time_ms} ms`}</td><td>{monitor.last_checked_at ? time.format(monitor.last_checked_at) : <Minus size={15} aria-label="No check yet" />}</td></tr>)}
+      </tbody></table></div> : <div className="empty"><Radio size={23} /><strong>No monitors yet</strong><span>The worker creates an HTTP monitor for each active website.</span><Link className="underline" href="/websites">View websites</Link></div>}
     </section>
   </Workspace>;
 }

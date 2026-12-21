@@ -1,7 +1,15 @@
-import { Worker } from "bullmq";
+import { Queue, Worker } from "bullmq";
 import { redisConnection } from "./redis.js";
+import { createDatabasePool } from "./db.js";
+import { registerUptime, runUptimeJob, uptimeQueueName } from "./uptime.js";
 
+const db = createDatabasePool();
 const connection = redisConnection();
+const uptimeQueue = new Queue(uptimeQueueName, { connection });
+const uptimeWorker = new Worker(uptimeQueueName, (job) => runUptimeJob(db, uptimeQueue, job), { connection, concurrency: 8 });
+uptimeQueue.on("error", (error) => console.error("Uptime queue error:", error.message));
+uptimeWorker.on("error", (error) => console.error("Uptime worker error:", error.message));
+uptimeWorker.on("failed", (job, error) => console.error(`Uptime job ${job?.id} failed: ${error.message}`));
 const worker = new Worker(
   "system-heartbeat",
   async (job) => {
@@ -19,10 +27,23 @@ let stopping = false;
 async function shutdown() {
   if (stopping) return;
   stopping = true;
-  await worker.close();
+  await Promise.all([worker.close(), uptimeWorker.close()]);
+  await uptimeQueue.close();
+  await db.end();
   await connection.quit();
   console.log(JSON.stringify({ service: "worker", event: "stopped", time: new Date().toISOString() }));
 }
 
 process.once("SIGINT", () => void shutdown());
 process.once("SIGTERM", () => void shutdown());
+
+try {
+  await registerUptime(uptimeQueue);
+  console.log(JSON.stringify({ service: "worker", event: "uptime-scheduler-ready", time: new Date().toISOString() }));
+} catch (error) {
+  if (!stopping) {
+    console.error("Could not register the uptime schedule:", error);
+    process.exitCode = 1;
+    await shutdown();
+  }
+}

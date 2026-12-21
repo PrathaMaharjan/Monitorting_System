@@ -13,11 +13,14 @@
   },
   "devDependencies": {
     "@types/node": "^20",
+    "@types/pg": "^8.23.1",
     "tsx": "^4.23.16",
     "typescript": "^5"
   },
   "dependencies": {
     "bullmq": "^6.7.15",
-    "ioredis": "^6.2.0"
+    "ioredis": "^6.2.0",
+    "ipaddr.js": "^2.5.0",
+    "pg": "^8.23.1"
   }
 }

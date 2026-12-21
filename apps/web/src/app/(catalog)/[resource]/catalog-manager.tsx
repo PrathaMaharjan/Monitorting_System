@@ -56,7 +56,13 @@ export default function CatalogManager({ kind, items, options, page, hasMore, ca
     const form = event.currentTarget;
     const data = new FormData(form);
     const body: Record<string, unknown> = Object.fromEntries(data);
-    if (kind === "websites") body.is_active = data.has("is_active");
+    if (kind === "websites") {
+      body.is_active = data.has("is_active");
+      body.http_interval_seconds = Number(data.get("http_interval_seconds"));
+      body.http_timeout_ms = Number(data.get("http_timeout_ms"));
+      const codes = String(data.get("http_expected_status") ?? "").trim();
+      body.http_expected_status = codes ? codes.split(",").map((code) => Number(code.trim())) : [];
+    }
     if (await send(editing ? "PUT" : "POST", editing?.id, body)) {
       form.reset();
       setEditing(null);
@@ -131,6 +137,14 @@ export default function CatalogManager({ kind, items, options, page, hasMore, ca
             <label>Environment<select name="environment" defaultValue={editing?.environment ?? "production"}>
               {environments.map((environment) => <option key={environment}>{environment}</option>)}</select></label>
           </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label>Check interval (seconds)<input name="http_interval_seconds" type="number" min={30} max={3600} defaultValue={editing?.http_interval_seconds ?? 60} required /></label>
+            <label>Request timeout (ms)<input name="http_timeout_ms" type="number" min={1000} max={15000} defaultValue={editing?.http_timeout_ms ?? 5000} required /></label>
+          </div>
+          <label>Expected HTTP codes<input name="http_expected_status" placeholder="Any 2xx response" pattern="[ ]*[0-9]{3}([ ]*,[ ]*[0-9]{3})*[ ]*"
+            title="Enter comma-separated HTTP codes, or leave blank to accept any 2xx response."
+            defaultValue={editing?.http_expected_status?.join(", ")} /></label>
+          <p className="text-sm text-slate-600">The worker checks public HTTP and HTTPS URLs on standard ports.</p>
           <label className="flex items-center gap-2"><input style={{ width: "auto" }} name="is_active" type="checkbox" defaultChecked={editing?.is_active ?? true} /> Active</label>
         </>}
         <div className="flex flex-wrap items-center gap-4">

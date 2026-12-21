@@ -1,0 +1,86 @@
+import { type Job, type Queue } from "bullmq";
+import type { Pool } from "pg";
+import { checkHttp } from "./http-check.js";
+
+export const uptimeQueueName = "website-uptime";
+const uptimeJobOptions = { attempts: 3, backoff: { type: "exponential", delay: 2000 }, removeOnComplete: 1000, removeOnFail: 500 } as const;
+
+type UptimeJob = { monitorId: string; revision: string };
+type Target = { target_url: string; timeout_ms: number; config: { expected: number[] }; updated_at: Date };
+
+const available = `m.is_website_uptime AND m.is_enabled AND w.is_active
+  AND w.base_url = m.target_url
+  AND w.http_interval_seconds = m.interval_seconds AND w.http_timeout_ms = m.timeout_ms
+  AND to_jsonb(w.http_expected_status) = m.config->'expected'
+  AND NOT EXISTS (SELECT 1 FROM maintenance_windows mw
+    WHERE mw.website_id = w.id AND mw.starts_at <= now() AND mw.ends_at > now())`;
+
+export async function registerUptime(queue: Queue) {
+  await queue.upsertJobScheduler("dispatch-website-uptime", { every: 15_000 }, {
+    name: "dispatch", data: {}, opts: uptimeJobOptions,
+  });
+}
+
+async function dispatch(db: Pool, queue: Queue) {
+  await db.query(`INSERT INTO monitors AS current_monitor (
+    website_id, name, type, target_url, interval_seconds, timeout_ms, config, is_website_uptime
+  )
+  SELECT id, 'HTTP uptime', 'http', base_url, http_interval_seconds, http_timeout_ms,
+    jsonb_build_object('expected', http_expected_status), true FROM websites WHERE is_active
+  ON CONFLICT (website_id) WHERE is_website_uptime DO UPDATE SET
+    target_url = EXCLUDED.target_url, interval_seconds = EXCLUDED.interval_seconds,
+    timeout_ms = EXCLUDED.timeout_ms, config = EXCLUDED.config, updated_at = now(),
+    last_status = NULL, last_checked_at = NULL, next_check_at = NULL, consecutive_failures = 0
+  WHERE (current_monitor.target_url, current_monitor.interval_seconds, current_monitor.timeout_ms, current_monitor.config)
+    IS DISTINCT FROM (EXCLUDED.target_url, EXCLUDED.interval_seconds, EXCLUDED.timeout_ms, EXCLUDED.config)`);
+
+  const { rows } = await db.query<{ id: string; revision: Date; slot: string }>(`SELECT m.id, m.updated_at AS revision,
+      floor(extract(epoch FROM now()) / m.interval_seconds)::bigint AS slot
+    FROM monitors m JOIN websites w ON w.id = m.website_id
+    WHERE ${available} AND (m.next_check_at IS NULL OR m.next_check_at <= now())
+    ORDER BY m.next_check_at NULLS FIRST, m.id LIMIT 200`);
+  if (!rows.length) return;
+
+  await queue.addBulk(rows.map(({ id, revision, slot }) => ({
+    name: "check-http",
+    data: { monitorId: id, revision: revision.toISOString() },
+    opts: { ...uptimeJobOptions, jobId: `http-${id}-${revision.getTime()}-${slot}` },
+  })));
+}
+
+async function check(db: Pool, jobId: string, { monitorId, revision }: UptimeJob) {
+  // Verify that the scheduled configuration still matches the current website settings.
+  const { rows: [target] } = await db.query<Target>(`SELECT m.target_url, m.timeout_ms, m.config, m.updated_at
+    FROM monitors m JOIN websites w ON w.id = m.website_id WHERE m.id = $1 AND ${available}
+    AND date_trunc('milliseconds', m.updated_at) = $2::timestamptz
+    AND (m.next_check_at IS NULL OR m.next_check_at <= now())
+    AND NOT EXISTS (SELECT 1 FROM check_results WHERE monitor_id = m.id AND scheduled_job_id = $3)`, [monitorId, revision, jobId]);
+  if (!target) return;
+
+  const result = await checkHttp(target.target_url, target.timeout_ms, target.config.expected);
+  // Serialize writes for this monitor. An already recorded job cannot advance its counters a second time.
+  await db.query(`WITH current_target AS (
+      SELECT m.id FROM monitors m JOIN websites w ON w.id = m.website_id
+      WHERE m.id = $1 AND ${available}
+      AND date_trunc('milliseconds', m.updated_at) = $2::timestamptz
+      AND (m.next_check_at IS NULL OR m.next_check_at <= now())
+      FOR UPDATE OF m, w
+    ), recorded AS (
+      INSERT INTO check_results (monitor_id, scheduled_job_id, status, http_status, response_time_ms, error_message)
+      SELECT id, $3, $4, $5, $6, $7 FROM current_target
+      ON CONFLICT (monitor_id, scheduled_job_id) WHERE scheduled_job_id IS NOT NULL DO NOTHING
+      RETURNING monitor_id, checked_at, status
+    )
+    UPDATE monitors m SET last_checked_at = r.checked_at, last_status = r.status,
+      next_check_at = r.checked_at + make_interval(secs => m.interval_seconds),
+      consecutive_failures = CASE WHEN r.status = 'success' THEN 0 ELSE m.consecutive_failures + 1 END
+    FROM recorded r WHERE m.id = r.monitor_id`, [
+    monitorId, revision, jobId, result.status, result.httpStatus, result.responseTimeMs, result.error,
+  ]);
+}
+
+export async function runUptimeJob(db: Pool, queue: Queue, job: Job) {
+  if (job.name === "dispatch") return dispatch(db, queue);
+  if (job.name === "check-http" && job.id) return check(db, job.id, job.data as UptimeJob);
+  throw new Error("Unknown uptime job");
+}

@@ -52,9 +52,17 @@ Run `npm run db:check` to test connectivity. The migration command changes the c
 
 ## Website catalog
 
-After signing in, open **Clients**, **Projects**, and **Websites** in that order. Create a client, add a project under it, then register a website with its URL, environment, hosting provider, and active status. The catalog uses the existing database schema. Website checks are introduced in the next milestone.
+After signing in, open **Clients**, **Projects**, and **Websites** in that order. Create a client, add a project under it, then register a website with its URL, environment, hosting provider, and active status.
 
 Administrators and managers can add, edit, move, and delete catalog records within their organization. Developers and viewers can browse the catalog. A child record can only be moved to a parent in the same organization. Deleting a record with dependents returns a conflict and keeps its data.
+
+## HTTP uptime checks
+
+Run `npm run db:migrate` after updating the checkout. Start Docker Desktop, run `npm run infra:up`, and start `npm run dev:worker` in its own terminal. The worker registers the uptime schedule automatically and creates one HTTP monitor per active website.
+
+The default check interval is 60 seconds and the requested timeout is 5 seconds. Edit a website to change the interval, timeout, or accepted final HTTP status codes. An empty status field accepts any 2xx response. The worker discovers changes about every 15 seconds, processes ready checks in Redis, and logs their results to PostgreSQL. The dashboard shows the last HTTP code and time to response headers after you refresh it.
+
+The worker uses GET against public HTTP and HTTPS addresses on standard ports. It validates each redirect and skips inactive sites and active maintenance windows. Running this in production also requires an outbound network policy that blocks private and internal destinations. The web server can stop while the worker keeps checking.
 
 ## Verification
 

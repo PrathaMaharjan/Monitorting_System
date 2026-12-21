@@ -28,4 +28,7 @@ export type CatalogRecord = {
   hosting_provider?: string;
   environment?: string;
   is_active?: boolean;
+  http_interval_seconds?: number;
+  http_timeout_ms?: number;
+  http_expected_status?: number[];
 };

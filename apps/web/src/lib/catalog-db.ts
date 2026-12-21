@@ -9,12 +9,12 @@ const scope = {
 const displayColumns = {
   clients: "item.contact_email, item.contact_phone",
   projects: "item.client_id AS parent_id, parent.name AS parent_name",
-  websites: "item.project_id AS parent_id, parent.name AS parent_name, item.base_url, item.hosting_provider, item.environment, item.is_active",
+  websites: "item.project_id AS parent_id, parent.name AS parent_name, item.base_url, item.hosting_provider, item.environment, item.is_active, item.http_interval_seconds, item.http_timeout_ms, item.http_expected_status",
 };
 const writable = {
   clients: ["name", "description", "contact_email", "contact_phone"],
   projects: ["name", "description"],
-  websites: ["name", "description", "base_url", "hosting_provider", "environment", "is_active"],
+  websites: ["name", "description", "base_url", "hosting_provider", "environment", "is_active", "http_interval_seconds", "http_timeout_ms", "http_expected_status"],
 };
 const foreignKey = { projects: "client_id", websites: "project_id" } as const;
 
@@ -32,10 +32,10 @@ export async function listParents(kind: CatalogKind, organization: string) {
   )).rows;
 }
 
-type Value = string | boolean | null;
+type Value = string | number | number[] | boolean | null;
 type Input = { values: Value[]; parentId?: string };
 
-export function parseCatalog(kind: CatalogKind, body: unknown): Input | null {
+export function parseCatalog(kind: CatalogKind, body: unknown, updating = false): Input | null {
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
   const fields = body as Record<string, unknown>;
   const name = typeof fields.name === "string" ? fields.name.trim() : "";
@@ -63,7 +63,17 @@ export function parseCatalog(kind: CatalogKind, body: unknown): Input | null {
     let url: URL;
     try { url = new URL(fields.base_url.trim()); } catch { return null; }
     if (!["http:", "https:"].includes(url.protocol) || !url.hostname || url.username || url.password || url.hash) return null;
-    values.push(url.href, String(provider), String(environment), active);
+    const interval = fields.http_interval_seconds ?? 60;
+    const timeout = fields.http_timeout_ms ?? 5000;
+    const codes = fields.http_expected_status ?? [];
+    if (typeof interval !== "number" || !Number.isInteger(interval) || interval < 30 || interval > 3600 ||
+        typeof timeout !== "number" || !Number.isInteger(timeout) || timeout < 1000 || timeout > 15000 ||
+        !Array.isArray(codes) || codes.length > 20 ||
+        !codes.every((code): code is number => typeof code === "number" && Number.isInteger(code) && code >= 100 && code <= 599)) return null;
+    values.push(url.href, String(provider), String(environment), active,
+      updating && fields.http_interval_seconds == null ? null : interval,
+      updating && fields.http_timeout_ms == null ? null : timeout,
+      updating && fields.http_expected_status == null ? null : [...new Set(codes)]);
   }
   return { values, parentId: validId(fields.parent_id) ? fields.parent_id : undefined };
 }
@@ -93,7 +103,10 @@ export async function changeCatalog(kind: CatalogKind, organization: string, act
       sql = `DELETE FROM ${kind} ${match}`;
     } else {
       args.push(...change.input.values);
-      const assignments = fields.map((field, index) => `${field} = $${index + 4}`);
+      const assignments = fields.map((field, index) => {
+        const parameter = "$" + (index + 4);
+        return field.startsWith("http_") ? `${field} = COALESCE(${parameter}, ${field})` : `${field} = ${parameter}`;
+      });
       let parentCheck = "";
       if (kind !== "clients") {
         args.push(change.input.parentId ?? null);
