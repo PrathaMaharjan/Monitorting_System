@@ -54,7 +54,7 @@ Run `npm run db:check` to test connectivity. The migration command changes the c
 
 After signing in, open **Clients**, **Projects**, and **Websites** in that order. Create a client, add a project under it, then register a website with its URL, environment, hosting provider, and active status.
 
-Administrators and managers can add, edit, move, and delete catalog records within their organization. Developers and viewers can browse the catalog. A child record can only be moved to a parent in the same organization. Deleting a record with dependents returns a conflict and keeps its data.
+Administrators and managers can manage catalog records within their organization. Developers and viewers can browse the catalog. A child record can only be moved to a parent in the same organization. Clients and projects with dependents cannot be deleted. Use **Archive** to remove a website from the catalog and Overview, stop new checks, and keep its historical results and relationships.
 
 ## HTTP uptime checks
 

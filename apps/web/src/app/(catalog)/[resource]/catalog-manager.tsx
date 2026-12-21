@@ -25,6 +25,7 @@ export default function CatalogManager({ kind, items, options, page, hasMore, ca
   const parent = parents[kind];
   const parentLabel = parent ? catalog[parent].singular : "";
   const blocked = Boolean(parent) && options.length === 0;
+  const removalVerb = kind === "websites" ? "Archive" : "Delete";
 
   async function send(method: "POST" | "PUT" | "DELETE", id?: string, body?: Record<string, unknown>) {
     setPending(true);
@@ -40,7 +41,7 @@ export default function CatalogManager({ kind, items, options, page, hasMore, ca
         setError(result?.error ?? "The change could not be saved.");
         return false;
       }
-      setMessage(method === "DELETE" ? "Record deleted." : "Record saved.");
+      setMessage(method === "DELETE" ? (kind === "websites" ? "Website archived." : "Record deleted.") : "Record saved.");
       router.refresh();
       return true;
     } catch {
@@ -90,7 +91,7 @@ export default function CatalogManager({ kind, items, options, page, hasMore, ca
               setEditing(item); setRemoving(null); setError("");
               document.getElementById("catalog-editor")?.scrollIntoView();
             }}>Edit</button>
-            <button type="button" className="underline text-red-700" disabled={pending} onClick={() => { setRemoving(item); setError(""); }}>Delete</button>
+            <button type="button" className="underline text-red-700" disabled={pending} onClick={() => { setRemoving(item); setError(""); }}>{removalVerb}</button>
           </td>}
         </tr>)}</tbody>
       </table> : <div className="empty"><strong>No {kind} on this page</strong><span>{canEdit ? "Add a record using the form below." : "Records will appear here when added."}</span></div>}
@@ -100,16 +101,18 @@ export default function CatalogManager({ kind, items, options, page, hasMore, ca
       <span className="text-sm">Page {page}</span>
       {hasMore && <Link className="time-chip" href={`/${kind}?page=${page + 1}`}>Next</Link>}
     </nav>}
-    {removing && <section className="panel team-form" aria-label="Confirm deletion">
-      <h2>Delete {removing.name}?</h2>
-      <p className="text-sm">This permanently removes the record. Records with dependencies cannot be deleted.</p>
+    {removing && <section className="panel team-form" aria-label={`Confirm ${removalVerb.toLowerCase()}`}>
+      <h2>{removalVerb} {removing.name}?</h2>
+      <p className="text-sm">{kind === "websites"
+        ? "This stops monitoring and removes the website from Websites and Overview. Previous check results are kept."
+        : "This permanently removes the record. Records with dependencies cannot be deleted."}</p>
       <div className="flex items-center gap-4">
         <button type="button" className="primary-button" disabled={pending} onClick={async () => {
           if (await send("DELETE", removing.id)) {
             if (editing?.id === removing.id) setEditing(null);
             setRemoving(null);
           }
-        }}>Confirm delete</button>
+        }}>Confirm {removalVerb.toLowerCase()}</button>
         <button type="button" className="underline" disabled={pending} onClick={() => setRemoving(null)}>Cancel</button>
       </div>
     </section>}

@@ -4,7 +4,7 @@ import { environments, parents, providers, pageSize, validId, type CatalogKind, 
 const scope = {
   clients: "FROM clients item WHERE item.organization_id = $1",
   projects: "FROM projects item JOIN clients parent ON parent.id = item.client_id WHERE parent.organization_id = $1",
-  websites: "FROM websites item JOIN projects parent ON parent.id = item.project_id JOIN clients c ON c.id = parent.client_id WHERE c.organization_id = $1",
+  websites: "FROM websites item JOIN projects parent ON parent.id = item.project_id JOIN clients c ON c.id = parent.client_id WHERE c.organization_id = $1 AND item.archived_at IS NULL",
 };
 const displayColumns = {
   clients: "item.contact_email, item.contact_phone",
@@ -98,9 +98,12 @@ export async function changeCatalog(kind: CatalogKind, organization: string, act
     }
   } else {
     args.push(change.id);
-    const match = `WHERE id IN (SELECT item.id ${scope[kind]} AND item.id = $3)`;
+    const visible = kind === "websites" ? " AND archived_at IS NULL" : "";
+    const match = `WHERE id IN (SELECT item.id ${scope[kind]} AND item.id = $3)${visible}`;
     if (change.action === "delete") {
-      sql = `DELETE FROM ${kind} ${match}`;
+      sql = kind === "websites"
+        ? `UPDATE websites SET archived_at = now(), is_active = false, updated_at = now() ${match}`
+        : `DELETE FROM ${kind} ${match}`;
     } else {
       args.push(...change.input.values);
       const assignments = fields.map((field, index) => {
@@ -124,6 +127,6 @@ export async function changeCatalog(kind: CatalogKind, organization: string, act
       INSERT INTO audit_logs (organization_id, user_id, action, entity_type, entity_id)
       SELECT $1, $2, ${actionParam}, ${entityParam}, id FROM changed
     ) SELECT id FROM changed`,
-    [...args, change.action, kind.slice(0, -1)]);
+    [...args, kind === "websites" && change.action === "delete" ? "archive" : change.action, kind.slice(0, -1)]);
   return rows[0]?.id;
 }

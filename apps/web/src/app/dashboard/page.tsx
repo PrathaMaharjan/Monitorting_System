@@ -17,7 +17,7 @@ async function DashboardContent() {
 
   const scope = `FROM monitors m JOIN websites w ON w.id = m.website_id
     JOIN projects p ON p.id = w.project_id JOIN clients c ON c.id = p.client_id
-    WHERE c.organization_id = $1`;
+    WHERE c.organization_id = $1 AND w.archived_at IS NULL`;
   const params = [user.organization_id];
   const [org, summary, monitors, incidents, trend] = await Promise.all([
     db.query<{ name: string }>("SELECT name FROM organizations WHERE id = $1", params),
