@@ -50,6 +50,12 @@ The initial migration creates organizations, users, memberships, clients, projec
 
 Run `npm run db:check` to test connectivity. The migration command changes the configured Neon database, so check the destination in your private `.env` before running it.
 
+## Website catalog
+
+After signing in, open **Clients**, **Projects**, and **Websites** in that order. Create a client, add a project under it, then register a website with its URL, environment, hosting provider, and active status. The catalog uses the existing database schema. Website checks are introduced in the next milestone.
+
+Administrators and managers can add, edit, move, and delete catalog records within their organization. Developers and viewers can browse the catalog. A child record can only be moved to a parent in the same organization. Deleting a record with dependents returns a conflict and keeps its data.
+
 ## Verification
 
 ```sh

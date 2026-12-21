@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, Bell, Globe2, LayoutDashboard, LogOut, Users } from "lucide-react";
+import { Activity, Bell, Building2, FolderKanban, Globe2, LayoutDashboard, LogOut, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import type { UserSession } from "@/lib/auth";
 
@@ -8,7 +8,7 @@ export function Brand() {
 }
 
 export function Workspace({ user, organization, section, children }: {
-  user: UserSession; organization: string; section: "Overview" | "Team"; children: ReactNode;
+  user: UserSession; organization: string; section: "Overview" | "Team" | "Clients" | "Projects" | "Websites"; children: ReactNode;
 }) {
   return <div className="workspace">
     <aside className="sidebar">
@@ -19,6 +19,10 @@ export function Workspace({ user, organization, section, children }: {
         <Link href="/dashboard" aria-current={section === "Overview" ? "page" : undefined}><LayoutDashboard size={17} /> Overview</Link>
         <Link href="/dashboard#monitors"><Globe2 size={17} /> Monitors</Link>
         <Link href="/dashboard#incidents"><Bell size={17} /> Incidents</Link>
+        <p className="nav-label">Catalog</p>
+        <Link href="/clients" aria-current={section === "Clients" ? "page" : undefined}><Building2 size={17} /> Clients</Link>
+        <Link href="/projects" aria-current={section === "Projects" ? "page" : undefined}><FolderKanban size={17} /> Projects</Link>
+        <Link href="/websites" aria-current={section === "Websites" ? "page" : undefined}><Globe2 size={17} /> Websites</Link>
         {user.role === "administrator" && <><p className="nav-label">Settings</p><Link href="/settings/users" aria-current={section === "Team" ? "page" : undefined}><Users size={17} /> Team</Link></>}
       </nav>
       <div className="sidebar-account"><span className="workspace-avatar">{user.name.slice(0, 1).toUpperCase()}</span><div><strong>{user.name}</strong><small>{user.role}</small></div>
