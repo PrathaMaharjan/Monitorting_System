@@ -81,7 +81,7 @@ export default function CatalogManager({ kind, items, options, page, hasMore, ca
           {kind === "websites" && <><th>URL</th><th>Environment</th><th>Status</th></>}
           {canEdit && <th>Actions</th>}</tr></thead>
         <tbody>{items.map((item) => <tr key={item.id}>
-          <td><strong>{item.name}</strong>{item.description && <p className="max-w-72 whitespace-normal break-words text-xs text-slate-600">{item.description}</p>}</td>
+          <td><strong>{kind === "websites" ? <Link className="underline" href={`/reports?website=${item.id}`}>{item.name}</Link> : item.name}</strong>{item.description && <p className="max-w-72 whitespace-normal break-words text-xs text-slate-600">{item.description}</p>}</td>
           {parent && <td>{item.parent_name}</td>}
           {kind === "clients" && <td>{[item.contact_email, item.contact_phone].filter(Boolean).join(" · ") || "—"}</td>}
           {kind === "websites" && <><td className="max-w-72 truncate" title={item.base_url}>{item.base_url}</td>

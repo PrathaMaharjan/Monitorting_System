@@ -78,6 +78,12 @@ Apply the database migrations before using incident detection. Three consecutive
 
 Open **Incidents → Maintenance windows** to schedule planned downtime for a website. The worker skips website and API checks during the window and resumes when it ends. The form accepts local time and the list displays UTC. Administrators and managers can cancel a future window or end an active one early.
 
+## Reports and CSV export
+
+Open **Reports** for uptime, response times, and incidents. Choose a website, a preset period, or custom UTC dates. Clicking a website name in the catalog opens its report. Export CSV downloads the selected report and date range.
+
+Website reports use the primary HTTP uptime monitor. Individual monitor reports include API checks. Availability is the percentage of recorded checks that passed. Timeouts and failed checks reduce it, while missing results and checks recorded during maintenance are excluded. Performance averages count only checks with response timings. Incident durations count the portion inside the selected period. Historical reports can include archived websites.
+
 ## Verification
 
 ```sh
