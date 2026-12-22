@@ -2,9 +2,11 @@ import { Queue, Worker } from "bullmq";
 import { redisConnection } from "./redis.js";
 import { createDatabasePool } from "./db.js";
 import { registerUptime, runUptimeJob, uptimeQueueName } from "./uptime.js";
+import { createEmailAlerts } from "./email-alerts.js";
 
 const db = createDatabasePool();
 const connection = redisConnection();
+const emailAlerts = createEmailAlerts(db, connection);
 const uptimeQueue = new Queue(uptimeQueueName, { connection });
 const uptimeWorker = new Worker(uptimeQueueName, (job) => runUptimeJob(db, uptimeQueue, job), { connection, concurrency: 8 });
 uptimeQueue.on("error", (error) => console.error("Uptime queue error:", error.message));
@@ -27,7 +29,7 @@ let stopping = false;
 async function shutdown() {
   if (stopping) return;
   stopping = true;
-  await Promise.all([worker.close(), uptimeWorker.close()]);
+  await Promise.all([worker.close(), uptimeWorker.close(), emailAlerts?.close()]);
   await uptimeQueue.close();
   await db.end();
   await connection.quit();
@@ -40,6 +42,12 @@ process.once("SIGTERM", () => void shutdown());
 try {
   await registerUptime(uptimeQueue);
   console.log(JSON.stringify({ service: "worker", event: "uptime-scheduler-ready", time: new Date().toISOString() }));
+  if (emailAlerts) {
+    await emailAlerts.register();
+    console.log(JSON.stringify({ service: "worker", event: "email-alerts-ready", time: new Date().toISOString() }));
+  } else {
+    console.log(JSON.stringify({ service: "worker", event: "email-alerts-unconfigured" }));
+  }
 } catch (error) {
   if (!stopping) {
     console.error("Could not register the uptime schedule:", error);

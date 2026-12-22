@@ -84,6 +84,14 @@ Open **Reports** for uptime, response times, and incidents. Choose a website, a 
 
 Website reports use the primary HTTP uptime monitor. Individual monitor reports include API checks. Availability is the percentage of recorded checks that passed. Timeouts and failed checks reduce it, while missing results and checks recorded during maintenance are excluded. Performance averages count only checks with response timings. Incident durations count the portion inside the selected period. Historical reports can include archived websites.
 
+## Email alerts
+
+Apply the database migrations. Add a Resend sending API key as `RESEND_API_KEY` and a sender address on your verified domain as `NOTIFICATION_FROM_EMAIL` in the worker's private environment. Restart the worker. When either setting is missing, the worker continues monitoring and leaves email alerts queued.
+
+Administrators can add recipients under **Settings → Email alerts** and choose alert types and severities. A downtime message is queued when an incident opens. A recovery message is queued when a successful check resolves it. Each event queues at most one email per matching enabled recipient. Acknowledgements, notes, maintenance, and manual resolution do not send recovery messages.
+
+Delivery history shows queued messages and provider outcomes. Temporary failures are retried with the same Resend idempotency key, up to five attempts and within 12 hours. Disabled or changed recipients are skipped before delivery. Accepted messages have been handed to Resend, and inbox delivery or bounce status is outside this implementation.
+
 ## Verification
 
 ```sh
