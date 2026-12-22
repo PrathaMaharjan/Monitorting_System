@@ -86,11 +86,11 @@ Website reports use the primary HTTP uptime monitor. Individual monitor reports 
 
 ## Email alerts
 
-Apply the database migrations. Add a Resend sending API key as `RESEND_API_KEY` and a sender address on your verified domain as `NOTIFICATION_FROM_EMAIL` in the worker's private environment. Restart the worker. When either setting is missing, the worker continues monitoring and leaves email alerts queued.
+Apply the database migrations. In the worker's private environment, set `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, and `NOTIFICATION_FROM_EMAIL` using your SMTP provider's credentials and an authorized sender address. Nodemailer uses STARTTLS by default on port 587. Set `SMTP_PORT=465` if your provider requires implicit TLS. Restart the worker after saving the settings. Without SMTP configuration, the worker continues monitoring and leaves email alerts queued.
 
 Administrators can add recipients under **Settings → Email alerts** and choose alert types and severities. A downtime message is queued when an incident opens. A recovery message is queued when a successful check resolves it. Each event queues at most one email per matching enabled recipient. Acknowledgements, notes, maintenance, and manual resolution do not send recovery messages.
 
-Delivery history shows queued messages and provider outcomes. Temporary failures are retried with the same Resend idempotency key, up to five attempts and within 12 hours. Disabled or changed recipients are skipped before delivery. Accepted messages have been handed to Resend, and inbox delivery or bounce status is outside this implementation.
+Delivery history shows queued messages and SMTP outcomes. Temporary SMTP rejections and connection failures identified before delivery are retried up to five attempts and within 12 hours. If the outcome is unknown, Sitewatch records the failure and skips automatic retries to avoid sending a duplicate. Disabled or changed recipients are skipped before delivery. Accepted means the SMTP server accepted the message for sending.
 
 ## Verification
 

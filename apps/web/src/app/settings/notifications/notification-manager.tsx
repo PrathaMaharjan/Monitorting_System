@@ -42,7 +42,7 @@ export default function NotificationManager({ channels, deliveries }: { channels
     {error && <p role="alert" className="form-error">{error}</p>}
     {message && <p role="status">{message}</p>}
     <section aria-label="Alert recipients" className="panel table-scroll">
-      <div className="panel-heading"><div><h2>Recipients</h2><p>Delivery requires Resend to be configured on the worker.</p></div></div>
+      <div className="panel-heading"><div><h2>Recipients</h2><p>Delivery requires SMTP settings on the worker.</p></div></div>
       {channels.length === 0 ? <div className="empty"><strong>No recipients yet</strong></div> : <table>
         <thead><tr><th>Email</th><th>Downtime</th><th>Recovery</th><th>Severity</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>{channels.map((channel) => <tr key={channel.id}>
@@ -73,7 +73,7 @@ export default function NotificationManager({ channels, deliveries }: { channels
       </fieldset>
     </form>
     <section aria-label="Delivery history" className="panel table-scroll">
-      <div className="panel-heading"><div><h2>Delivery history</h2><p>Latest 50 alerts. Accepted means Resend accepted the message for sending.</p></div></div>
+      <div className="panel-heading"><div><h2>Delivery history</h2><p>Latest 50 alerts. Accepted means the SMTP server accepted the message for sending.</p></div></div>
       {!deliveries.length ? <div className="empty"><strong>No email alerts yet</strong></div> : <table>
         <thead><tr><th>Recipient</th><th>Alert</th><th>Incident</th><th>Status</th><th>Queued (UTC)</th></tr></thead>
         <tbody>{deliveries.map((delivery) => <tr key={delivery.id}>
