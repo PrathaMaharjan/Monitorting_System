@@ -8,7 +8,7 @@ export function Brand() {
 }
 
 export function Workspace({ user, organization, section, children }: {
-  user: UserSession; organization: string; section: "Overview" | "Team" | "Clients" | "Projects" | "Websites" | "API monitors"; children: ReactNode;
+  user: UserSession; organization: string; section: "Overview" | "Team" | "Clients" | "Projects" | "Websites" | "API monitors" | "Incidents"; children: ReactNode;
 }) {
   return <div className="workspace">
     <aside className="sidebar">
@@ -19,7 +19,7 @@ export function Workspace({ user, organization, section, children }: {
         <Link href="/dashboard" aria-current={section === "Overview" ? "page" : undefined}><LayoutDashboard size={17} /> Overview</Link>
         <Link href="/dashboard#monitors"><Globe2 size={17} /> Monitors</Link>
         <Link href="/api-monitors" aria-current={section === "API monitors" ? "page" : undefined}><Network size={17} /> API monitors</Link>
-        <Link href="/dashboard#incidents"><Bell size={17} /> Incidents</Link>
+        <Link href="/incidents" aria-current={section === "Incidents" ? "page" : undefined}><Bell size={17} /> Incidents</Link>
         <p className="nav-label">Catalog</p>
         <Link href="/clients" aria-current={section === "Clients" ? "page" : undefined}><Building2 size={17} /> Clients</Link>
         <Link href="/projects" aria-current={section === "Projects" ? "page" : undefined}><FolderKanban size={17} /> Projects</Link>

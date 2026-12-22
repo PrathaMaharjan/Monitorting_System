@@ -60,7 +60,7 @@ async function DashboardContent() {
         {trend.rows.length === 0 ? <div className="chart-empty"><div className="empty"><Activity size={23} /><strong>No response data yet</strong><span>Results will appear after monitors run.</span></div></div> :
           <div className="chart" aria-label="Hourly average response time">{trend.rows.map((row) => <div key={row.bucket.toISOString()} title={`${time.format(row.bucket)} UTC · ${row.response} ms`} className="chart-column"><div style={{ height: `${Math.max(3, row.response / maximum * 100)}%` }} /><span className="sr-only">{time.format(row.bucket)} UTC, {row.response} ms</span></div>)}</div>}
       </section>
-      <section className="panel" id="incidents"><div className="panel-heading"><div><h2>Active incidents</h2><p>Latest open and acknowledged issues</p></div><Bell size={19} /></div>
+      <section className="panel" id="incidents"><div className="panel-heading"><div><h2>Active incidents</h2><p>Latest open and acknowledged issues</p></div><Link href="/incidents?status=active" aria-label="View active incidents"><Bell size={19} /></Link></div>
         {incidents.rows.length ? <ul className="incident-list">{incidents.rows.map((incident) => <li key={incident.id}><strong>{incident.title}</strong><span>{incident.severity} · {incident.status}</span></li>)}</ul> : <div className="empty"><CheckCircle2 size={23} /><strong>No active incidents</strong><span>Open incidents will appear here.</span></div>}
       </section>
     </div>

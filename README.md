@@ -72,6 +72,12 @@ JSON checks read up to 64 KiB and store the outcome without storing the response
 
 Use the same Redis and worker processes as HTTP uptime monitoring. API results appear in **API monitors** and the **Overview** monitor table.
 
+## Incidents and maintenance
+
+Apply the database migrations before using incident detection. Three consecutive failures or timeouts open one incident for a monitor. A successful check resolves it and records the recovery. Open **Incidents** for its timeline and related checks. Administrators and managers can acknowledge, add notes, and resolve incidents manually.
+
+Open **Incidents → Maintenance windows** to schedule planned downtime for a website. The worker skips website and API checks during the window and resumes when it ends. The form accepts local time and the list displays UTC. Administrators and managers can cancel a future window or end an active one early.
+
 ## Verification
 
 ```sh
