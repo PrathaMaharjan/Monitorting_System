@@ -64,6 +64,14 @@ The default check interval is 60 seconds and the requested timeout is 5 seconds.
 
 The worker uses GET against public HTTP and HTTPS addresses on standard ports. It validates each redirect and skips inactive sites and active maintenance windows. Running this in production also requires an outbound network policy that blocks private and internal destinations. The web server can stop while the worker keeps checking.
 
+## API endpoint monitoring
+
+Open **API monitors** and add a GET endpoint for a registered website. Use a path such as `/api/health`. The default check accepts any 2xx response. You can also require specific HTTP codes, a content type such as `application/json`, and comma-separated JSON fields such as `status, data.version`.
+
+JSON checks read up to 64 KiB and store the outcome without storing the response body. The worker follows redirects on the same origin and applies the same public network restrictions as website uptime checks. If the website URL changes, review and save its API monitors to resume. Edit a monitor and clear **Enabled** to pause its checks.
+
+Use the same Redis and worker processes as HTTP uptime monitoring. API results appear in **API monitors** and the **Overview** monitor table.
+
 ## Verification
 
 ```sh

@@ -19,9 +19,11 @@ async function DashboardContent() {
     JOIN projects p ON p.id = w.project_id JOIN clients c ON c.id = p.client_id
     WHERE c.organization_id = $1 AND w.archived_at IS NULL`;
   const params = [user.organization_id];
+  const enabled = `m.is_enabled AND w.is_active AND
+    (m.type <> 'api' OR m.config->>'websiteUrl' = w.base_url)`;
   const [org, summary, monitors, incidents, trend] = await Promise.all([
     db.query<{ name: string }>("SELECT name FROM organizations WHERE id = $1", params),
-    db.query<Summary>(`WITH scoped AS (SELECT m.id, (m.is_enabled AND w.is_active) AS is_enabled ${scope})
+    db.query<Summary>(`WITH scoped AS (SELECT m.id, (${enabled}) AS is_enabled ${scope})
       SELECT (SELECT count(*)::int FROM scoped) total,
       (SELECT count(*)::int FROM scoped WHERE is_enabled) enabled,
       count(r.id)::int checks, (count(*) FILTER (WHERE r.status = 'success'))::int successful,
@@ -29,7 +31,7 @@ async function DashboardContent() {
       (SELECT count(*)::int FROM incidents i JOIN scoped s ON s.id = i.monitor_id WHERE i.status <> 'resolved') incidents
       FROM check_results r JOIN scoped s ON s.id = r.monitor_id WHERE r.checked_at >= now() - interval '24 hours'`, params),
     db.query<Monitor>(`SELECT m.id, m.name, w.name AS website, m.type, m.last_status,
-      (m.is_enabled AND w.is_active) AS is_enabled, m.last_checked_at,
+      (${enabled}) AS is_enabled, m.last_checked_at,
       (SELECT r.http_status FROM check_results r WHERE r.monitor_id = m.id AND r.checked_at = m.last_checked_at LIMIT 1) AS http_status,
       (SELECT r.response_time_ms FROM check_results r WHERE r.monitor_id = m.id AND r.checked_at = m.last_checked_at LIMIT 1) AS response_time_ms
       ${scope} ORDER BY m.last_checked_at DESC NULLS LAST, m.name, m.id LIMIT 8`, params),

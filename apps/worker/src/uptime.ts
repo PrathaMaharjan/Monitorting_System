@@ -6,12 +6,18 @@ export const uptimeQueueName = "website-uptime";
 const uptimeJobOptions = { attempts: 3, backoff: { type: "exponential", delay: 2000 }, removeOnComplete: 1000, removeOnFail: 500 } as const;
 
 type UptimeJob = { monitorId: string; revision: string };
-type Target = { target_url: string; timeout_ms: number; config: { expected: number[] }; updated_at: Date };
+type Target = {
+  target_url: string; timeout_ms: number; type: string;
+  config: { expected: number[]; contentType?: string; requiredFields?: string[] };
+};
 
-const available = `m.is_website_uptime AND m.is_enabled AND w.is_active
-  AND w.base_url = m.target_url
-  AND w.http_interval_seconds = m.interval_seconds AND w.http_timeout_ms = m.timeout_ms
-  AND to_jsonb(w.http_expected_status) = m.config->'expected'
+const available = `m.is_enabled AND w.is_active AND w.archived_at IS NULL
+  AND (
+    (m.is_website_uptime AND w.base_url = m.target_url
+      AND w.http_interval_seconds = m.interval_seconds AND w.http_timeout_ms = m.timeout_ms
+      AND to_jsonb(w.http_expected_status) = m.config->'expected')
+    OR (m.type = 'api' AND m.config->>'kind' = 'http-endpoint' AND w.base_url = m.config->>'websiteUrl')
+  )
   AND NOT EXISTS (SELECT 1 FROM maintenance_windows mw
     WHERE mw.website_id = w.id AND mw.starts_at <= now() AND mw.ends_at > now())`;
 
@@ -26,7 +32,7 @@ async function dispatch(db: Pool, queue: Queue) {
     website_id, name, type, target_url, interval_seconds, timeout_ms, config, is_website_uptime
   )
   SELECT id, 'HTTP uptime', 'http', base_url, http_interval_seconds, http_timeout_ms,
-    jsonb_build_object('expected', http_expected_status), true FROM websites WHERE is_active
+    jsonb_build_object('expected', http_expected_status), true FROM websites WHERE is_active AND archived_at IS NULL
   ON CONFLICT (website_id) WHERE is_website_uptime DO UPDATE SET
     target_url = EXCLUDED.target_url, interval_seconds = EXCLUDED.interval_seconds,
     timeout_ms = EXCLUDED.timeout_ms, config = EXCLUDED.config, updated_at = now(),
@@ -50,14 +56,15 @@ async function dispatch(db: Pool, queue: Queue) {
 
 async function check(db: Pool, jobId: string, { monitorId, revision }: UptimeJob) {
   // Verify that the scheduled configuration still matches the current website settings.
-  const { rows: [target] } = await db.query<Target>(`SELECT m.target_url, m.timeout_ms, m.config, m.updated_at
+  const { rows: [target] } = await db.query<Target>(`SELECT m.target_url, m.timeout_ms, m.type, m.config
     FROM monitors m JOIN websites w ON w.id = m.website_id WHERE m.id = $1 AND ${available}
     AND date_trunc('milliseconds', m.updated_at) = $2::timestamptz
     AND (m.next_check_at IS NULL OR m.next_check_at <= now())
     AND NOT EXISTS (SELECT 1 FROM check_results WHERE monitor_id = m.id AND scheduled_job_id = $3)`, [monitorId, revision, jobId]);
   if (!target) return;
 
-  const result = await checkHttp(target.target_url, target.timeout_ms, target.config.expected);
+  const result = await checkHttp(target.target_url, target.timeout_ms, target.config.expected,
+    target.type === "api" ? { contentType: target.config.contentType, requiredFields: target.config.requiredFields } : undefined);
   // Serialize writes for this monitor. An already recorded job cannot advance its counters a second time.
   await db.query(`WITH current_target AS (
       SELECT m.id FROM monitors m JOIN websites w ON w.id = m.website_id
