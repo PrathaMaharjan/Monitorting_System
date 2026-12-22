@@ -17,7 +17,7 @@ async function DashboardContent() {
 
   const scope = `FROM monitors m JOIN websites w ON w.id = m.website_id
     JOIN projects p ON p.id = w.project_id JOIN clients c ON c.id = p.client_id
-    WHERE c.organization_id = $1 AND w.archived_at IS NULL`;
+    WHERE c.organization_id = $1 AND w.archived_at IS NULL AND m.archived_at IS NULL`;
   const params = [user.organization_id];
   const enabled = `m.is_enabled AND w.is_active AND
     (m.type <> 'api' OR m.config->>'websiteUrl' = w.base_url)`;

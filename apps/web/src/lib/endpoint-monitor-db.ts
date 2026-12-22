@@ -18,7 +18,8 @@ export async function listEndpointMonitors(organization: string) {
     (SELECT r.error_message FROM check_results r WHERE r.monitor_id = m.id AND r.checked_at = m.last_checked_at LIMIT 1) AS error_message
     FROM monitors m JOIN websites w ON w.id = m.website_id JOIN projects p ON p.id = w.project_id
     JOIN clients c ON c.id = p.client_id
-    WHERE c.organization_id = $1 AND w.archived_at IS NULL AND m.type = 'api' AND m.config->>'kind' = 'http-endpoint'
+    WHERE c.organization_id = $1 AND w.archived_at IS NULL AND m.archived_at IS NULL
+    AND m.type = 'api' AND m.config->>'kind' = 'http-endpoint'
     ORDER BY lower(m.name), m.id`, [organization])).rows;
 }
 
@@ -69,7 +70,7 @@ export async function saveEndpoint(organization: string, actor: string, input: I
     ? `UPDATE monitors AS m SET website_id = parent.id, name = $5, target_url = $6, interval_seconds = $7,
         timeout_ms = $8, config = $9, is_enabled = $10, updated_at = now(),
         last_status = NULL, last_checked_at = NULL, next_check_at = NULL, consecutive_failures = 0
-      FROM parent WHERE m.id = $11 AND m.type = 'api' AND m.config->>'kind' = 'http-endpoint'
+      FROM parent WHERE m.id = $11 AND m.archived_at IS NULL AND m.type = 'api' AND m.config->>'kind' = 'http-endpoint'
       AND m.website_id IN (SELECT w.id ${websiteScope}) RETURNING m.id`
     : `INSERT INTO monitors (website_id, name, type, target_url, interval_seconds, timeout_ms, config, is_enabled)
       SELECT id, $5, 'api', $6, $7, $8, $9, $10 FROM parent RETURNING id`;
@@ -80,4 +81,21 @@ export async function saveEndpoint(organization: string, actor: string, input: I
       SELECT $1, $4, '${id ? "update" : "create"}', 'api_monitor', id FROM changed
     ) SELECT id FROM changed`, id ? params : params.slice(0, -1));
   return saved ? { id: saved.id } : { error: "Monitor or website not found. Reload the page and try again.", status: 404 };
+}
+
+export async function archiveEndpoint(organization: string, actor: string, id: string) {
+  const { rowCount } = await db.query(`WITH archived AS (
+      UPDATE monitors AS m SET archived_at = now(), is_enabled = false, next_check_at = NULL, updated_at = now()
+      WHERE m.id = $2 AND m.type = 'api' AND m.config->>'kind' = 'http-endpoint' AND m.archived_at IS NULL
+      AND m.website_id IN (SELECT w.id ${websiteScope}) RETURNING m.id
+    ), closed AS (
+      UPDATE incidents i SET status = 'resolved', resolved_at = now()
+      FROM archived a WHERE i.monitor_id = a.id AND i.status IN ('open', 'acknowledged') RETURNING i.id
+    ), events AS (
+      INSERT INTO incident_events (incident_id, event_type, message)
+      SELECT id, 'monitor_archived', 'Monitoring was stopped because the API monitor was archived.' FROM closed
+    )
+    INSERT INTO audit_logs (organization_id, user_id, action, entity_type, entity_id)
+    SELECT $1, $3, 'archive', 'api_monitor', id FROM archived`, [organization, id, actor]);
+  return Boolean(rowCount);
 }

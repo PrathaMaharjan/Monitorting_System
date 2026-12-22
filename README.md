@@ -68,7 +68,7 @@ The worker uses GET against public HTTP and HTTPS addresses on standard ports. I
 
 Open **API monitors** and add a GET endpoint for a registered website. Use a path such as `/api/health`. The default check accepts any 2xx response. You can also require specific HTTP codes, a content type such as `application/json`, and comma-separated JSON fields such as `status, data.version`.
 
-JSON checks read up to 64 KiB and store the outcome without storing the response body. The worker follows redirects on the same origin and applies the same public network restrictions as website uptime checks. If the website URL changes, review and save its API monitors to resume. Edit a monitor and clear **Enabled** to pause its checks.
+JSON checks read up to 64 KiB and store the outcome without storing the response body. The worker follows redirects on the same origin and applies the same public network restrictions as website uptime checks. If the website URL changes, review and save its API monitors to resume. Edit a monitor and clear **Enabled** to pause its checks. Use **Archive** to hide an API monitor and stop its checks while keeping its history. Archiving closes any open incident for that monitor and records why it closed.
 
 Use the same Redis and worker processes as HTTP uptime monitoring. API results appear in **API monitors** and the **Overview** monitor table.
 

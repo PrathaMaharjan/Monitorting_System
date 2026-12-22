@@ -6,7 +6,10 @@ import { useState } from "react";
 import type { Incident, IncidentFilters, IncidentFiltersOptions } from "@/lib/incidents";
 
 const statusOptions = [["all", "All"], ["active", "Active"], ["open", "Open"], ["acknowledged", "Acknowledged"], ["resolved", "Resolved"]];
-const eventLabels: Record<string, string> = { opened: "Opened", recovered: "Recovered", acknowledge: "Acknowledged", resolve: "Resolved", note: "Note" };
+const eventLabels: Record<string, string> = {
+  opened: "Opened", recovered: "Recovered", acknowledge: "Acknowledged", resolve: "Resolved", note: "Note",
+  monitor_archived: "Monitor archived",
+};
 const time = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 const utc = (value: string) => time.format(new Date(value)) + " UTC";
 

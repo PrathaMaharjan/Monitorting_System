@@ -10,42 +10,50 @@ type Props = { items: EndpointMonitor[]; websites: { id: string; name: string }[
 export default function EndpointManager({ items, websites, canEdit }: Props) {
   const router = useRouter();
   const [editing, setEditing] = useState<EndpointMonitor | null>(null);
+  const [archiving, setArchiving] = useState<EndpointMonitor | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
+  async function send(method: "POST" | "PUT" | "DELETE", body: Record<string, unknown>) {
+    setPending(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch("/api/endpoint-monitors", {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        setError(result?.error ?? "Could not update the monitor.");
+        return false;
+      }
+      setMessage(method === "DELETE" ? "API monitor archived." : "API monitor saved.");
+      router.refresh();
+      return true;
+    } catch {
+      setError("Could not connect. Try again.");
+      return false;
+    } finally {
+      setPending(false);
+    }
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
     const csv = (key: string) => String(data.get(key) ?? "").split(",").map((value) => value.trim()).filter(Boolean);
-    setPending(true);
-    setError("");
-    setMessage("");
-    try {
-      const response = await fetch("/api/endpoint-monitors", {
-        method: editing ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: editing?.id, websiteId: data.get("websiteId"), name: data.get("name"), path: data.get("path"),
-          interval: Number(data.get("interval")), timeout: Number(data.get("timeout")),
-          expected: csv("expected").map(Number), contentType: data.get("contentType"),
-          requiredFields: csv("requiredFields"), enabled: data.has("enabled"),
-        }),
-      });
-      if (!response.ok) {
-        const result = await response.json().catch(() => null);
-        setError(result?.error ?? "Could not save the monitor.");
-        return;
-      }
+    if (await send(editing ? "PUT" : "POST", {
+      id: editing?.id, websiteId: data.get("websiteId"), name: data.get("name"), path: data.get("path"),
+      interval: Number(data.get("interval")), timeout: Number(data.get("timeout")),
+      expected: csv("expected").map(Number), contentType: data.get("contentType"),
+      requiredFields: csv("requiredFields"), enabled: data.has("enabled"),
+    })) {
       form.reset();
       setEditing(null);
-      setMessage("API monitor saved.");
-      router.refresh();
-    } catch {
-      setError("Could not connect. Try again.");
-    } finally {
-      setPending(false);
     }
   }
 
@@ -65,12 +73,27 @@ export default function EndpointManager({ items, websites, canEdit }: Props) {
             <td><span className={`status-pill ${["success", "failure", "timeout"].includes(status) ? status : "waiting"}`}>{status}</span>
               {item.needs_review && <div className="mt-1 text-xs">Review and save the monitor to resume.</div>}
               {item.error_message && item.last_status === status && <div className="mt-1 text-xs">{item.error_message}</div>}</td>
-            {canEdit && <td><button type="button" className="underline" disabled={pending}
-              onClick={() => { setEditing(item); setError(""); document.getElementById("api-editor")?.scrollIntoView(); }}>Edit</button></td>}
+            {canEdit && <td className="space-x-3"><button type="button" className="underline" disabled={pending}
+              onClick={() => { setEditing(item); setArchiving(null); setError(""); document.getElementById("api-editor")?.scrollIntoView(); }}>Edit</button>
+              <button type="button" className="underline text-red-700" disabled={pending}
+                onClick={() => { setArchiving(item); setError(""); }}>Archive</button></td>}
           </tr>;
         })}</tbody>
       </table> : <div className="empty"><strong>No API monitors yet</strong><span>{canEdit ? "Add an endpoint below." : "Your team’s API monitors will appear here."}</span></div>}
     </section>
+    {archiving && <section className="panel team-form" aria-label="Confirm archive">
+      <h2>Archive {archiving.name}?</h2>
+      <p className="text-sm">This stops checks for this API endpoint and keeps its saved results. Website uptime and other monitors continue as usual.</p>
+      <div className="flex flex-wrap gap-4">
+        <button type="button" className="primary-button" disabled={pending} onClick={async () => {
+          if (await send("DELETE", { id: archiving.id })) {
+            if (editing?.id === archiving.id) setEditing(null);
+            setArchiving(null);
+          }
+        }}>Confirm archive</button>
+        <button type="button" className="underline" disabled={pending} onClick={() => setArchiving(null)}>Cancel</button>
+      </div>
+    </section>}
     {canEdit && <form id="api-editor" key={editing?.id ?? "create"} className="panel team-form" onSubmit={save}>
       <h2>{editing ? "Edit API monitor" : "Add API monitor"}</h2>
       {!websites.length && <p>Add a <Link className="underline" href="/websites">website</Link> first.</p>}
