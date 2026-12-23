@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, Bell, Building2, ChartNoAxesColumnIncreasing, FolderKanban, Globe2, LayoutDashboard, LogOut, Mail, Network, Users } from "lucide-react";
+import { Activity, Bell, Building2, ChartNoAxesColumnIncreasing, FolderKanban, Globe2, LayoutDashboard, LogOut, Mail, Network, Radio, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import type { UserSession } from "@/lib/auth";
 
@@ -8,7 +8,7 @@ export function Brand() {
 }
 
 export function Workspace({ user, organization, section, children }: {
-  user: UserSession; organization: string; section: "Overview" | "Team" | "Clients" | "Projects" | "Websites" | "API monitors" | "Incidents" | "Reports" | "Email alerts"; children: ReactNode;
+  user: UserSession; organization: string; section: "Overview" | "Monitors" | "Team" | "Clients" | "Projects" | "Websites" | "API monitors" | "Incidents" | "Reports" | "Email alerts"; children: ReactNode;
 }) {
   return <div className="workspace">
     <aside className="sidebar">
@@ -17,7 +17,7 @@ export function Workspace({ user, organization, section, children }: {
       <nav aria-label="Workspace">
         <p className="nav-label">Monitoring</p>
         <Link href="/dashboard" aria-current={section === "Overview" ? "page" : undefined}><LayoutDashboard size={17} /> Overview</Link>
-        <Link href="/dashboard#monitors"><Globe2 size={17} /> Monitors</Link>
+        <Link href="/monitors" aria-current={section === "Monitors" ? "page" : undefined}><Radio size={17} /> Monitors</Link>
         <Link href="/api-monitors" aria-current={section === "API monitors" ? "page" : undefined}><Network size={17} /> API monitors</Link>
         <Link href="/incidents" aria-current={section === "Incidents" ? "page" : undefined}><Bell size={17} /> Incidents</Link>
         <Link href="/reports" aria-current={section === "Reports" ? "page" : undefined}><ChartNoAxesColumnIncreasing size={17} /> Reports</Link>

@@ -1,0 +1,49 @@
+import { Radio } from "lucide-react";
+import Link from "next/link";
+import type { MonitorRow } from "@/lib/monitor-db";
+
+const time = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+
+export function MonitorTable({ rows, showInterval = false }: { rows: MonitorRow[]; showInterval?: boolean }) {
+  if (!rows.length) {
+    return <div className="empty">
+      <Radio size={23} />
+      <strong>No monitors yet</strong>
+      <span>The worker creates an HTTP monitor for each active website.</span>
+      <Link className="underline" href="/websites">View websites</Link>
+    </div>;
+  }
+
+  return <div className="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Monitor</th>
+          <th scope="col">Website</th>
+          <th scope="col">Type</th>
+          <th scope="col">Status</th>
+          {showInterval && <th scope="col">Check interval</th>}
+          <th scope="col">HTTP code</th>
+          <th scope="col">Response time</th>
+          <th scope="col">Last check (UTC)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((monitor) => {
+          const status = monitor.is_enabled ? (monitor.last_status ?? "Awaiting check") : "Paused";
+          const tone = monitor.is_enabled ? (monitor.last_status ?? "waiting") : "waiting";
+          return <tr key={monitor.id}>
+            <td><strong>{monitor.name}</strong></td>
+            <td>{monitor.website}</td>
+            <td className="uppercase">{monitor.type}</td>
+            <td><span className={`status-pill ${tone}`}>{status}</span></td>
+            {showInterval && <td>{monitor.interval_seconds} s</td>}
+            <td>{monitor.http_status ?? "—"}</td>
+            <td>{monitor.response_time_ms === null ? "—" : `${monitor.response_time_ms} ms`}</td>
+            <td>{monitor.last_checked_at ? time.format(monitor.last_checked_at) : "—"}</td>
+          </tr>;
+        })}
+      </tbody>
+    </table>
+  </div>;
+}
