@@ -4,10 +4,12 @@ const monitorOrganizationScope = `FROM monitors m JOIN websites w ON w.id = m.we
   JOIN projects p ON p.id = w.project_id JOIN clients c ON c.id = p.client_id
   WHERE c.organization_id = $1`;
 
-export const monitorScope = `${monitorOrganizationScope} AND w.archived_at IS NULL AND m.archived_at IS NULL`;
+export const monitorScope = `${monitorOrganizationScope} AND w.archived_at IS NULL AND m.archived_at IS NULL
+  AND (m.type <> 'ssl' OR w.base_url LIKE 'https://%')`;
 
 export const monitorEnabled = `m.is_enabled AND w.is_active AND
-  (m.type <> 'api' OR m.config->>'websiteUrl' = w.base_url)`;
+  (m.type <> 'api' OR m.config->>'websiteUrl' = w.base_url)
+  AND (m.type <> 'ssl' OR m.target_url = w.base_url)`;
 
 export type MonitorRow = {
   id: string;
@@ -43,6 +45,8 @@ type CheckRow = {
   http_status: number | null;
   response_time_ms: number | null;
   error_message: string | null;
+  expires_at: string | null;
+  issuer: string | null;
 };
 
 export async function monitorHistory(organization: string, monitorId: string, before: string | null, limit: number) {
@@ -52,7 +56,8 @@ export async function monitorHistory(organization: string, monitorId: string, be
   if (!monitor) return null;
 
   const { rows: checks } = await db.query<CheckRow>(`WITH scoped AS (SELECT m.id ${monitorOrganizationScope} AND m.id = $2)
-    SELECT r.id, r.checked_at, r.status, r.http_status, r.response_time_ms, r.error_message
+    SELECT r.id, r.checked_at, r.status, r.http_status, r.response_time_ms, r.error_message,
+      r.response_metadata->>'expiresAt' AS expires_at, r.response_metadata->>'issuer' AS issuer
     FROM scoped s JOIN check_results r ON r.monitor_id = s.id
     LEFT JOIN check_results cursor ON cursor.monitor_id = s.id AND cursor.id = $3
     WHERE cursor.id IS NULL OR (r.checked_at, r.id) < (cursor.checked_at, cursor.id)

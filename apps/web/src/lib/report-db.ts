@@ -29,7 +29,7 @@ function measurementCte(group: ReportOptions["group"]) {
     scoped AS (
       SELECT m.id, m.name, m.type, sites.id AS website_id, sites.name AS website
       FROM sites JOIN monitors m ON m.website_id = sites.id
-      ${group === "website" ? "WHERE m.is_website_uptime" : ""}
+      ${group === "website" ? "WHERE m.is_website_uptime" : "WHERE m.type IN ('http', 'api')"}
     ), measured AS (
       SELECT r.id, r.monitor_id, r.status, r.response_time_ms, r.checked_at
       FROM check_results r JOIN scoped m ON m.id = r.monitor_id

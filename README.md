@@ -92,6 +92,12 @@ Administrators can add recipients under **Settings → Email alerts** and choose
 
 Delivery history shows queued messages and SMTP outcomes. Temporary SMTP rejections and connection failures identified before delivery are retried up to five attempts and within 12 hours. If the outcome is unknown, Sitewatch records the failure and skips automatic retries to avoid sending a duplicate. Disabled or changed recipients are skipped before delivery. Accepted means the SMTP server accepted the message for sending.
 
+## SSL certificate monitoring
+
+After applying the database migrations and restarting the worker, open **SSL certificates**. Sitewatch checks each active HTTPS website on port 443 every six hours. The page shows certificate verification, issuer, expiration, and days remaining. Select a website on the page to see its certificate check history.
+
+Enable **SSL expiry** separately for each recipient under **Settings → Email alerts**. The worker queues one reminder per recipient and certificate in each 30-, 14-, 7-, or 1-day window. A certificate first seen close to expiry uses the current window. Repeated checks in that window do not send duplicate reminders.
+
 ## Verification
 
 ```sh

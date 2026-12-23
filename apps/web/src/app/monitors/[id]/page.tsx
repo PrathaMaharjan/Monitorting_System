@@ -27,6 +27,7 @@ async function HistoryContent({ params, searchParams }: Props) {
   ]);
   if (!history) notFound();
   const { monitor, checks } = history;
+  const ssl = monitor.type === "ssl";
   const href = `/monitors/${monitor.id}`;
   const next = checks.length > pageSize ? checks[pageSize - 1].id : null;
 
@@ -45,14 +46,15 @@ async function HistoryContent({ params, searchParams }: Props) {
           <thead><tr>
             <th scope="col">Checked at (Nepal time)</th>
             <th scope="col">Status</th>
-            <th scope="col">HTTP code</th>
-            <th scope="col">Response time</th>
+            {ssl ? <><th scope="col">Issuer</th><th scope="col">Expires (Nepal time)</th></> : <th scope="col">HTTP code</th>}
+            <th scope="col">{ssl ? "Handshake time" : "Response time"}</th>
             <th scope="col">Details</th>
           </tr></thead>
           <tbody>{checks.slice(0, pageSize).map((check) => <tr key={check.id}>
             <td><time dateTime={check.checked_at.toISOString()}>{formatNepalTime(check.checked_at)}</time></td>
             <td><span className={`status-pill ${check.status}`}>{check.status}</span></td>
-            <td>{check.http_status ?? "—"}</td>
+            {ssl ? <><td>{check.issuer ?? "—"}</td><td>{check.expires_at ? formatNepalTime(check.expires_at) : "—"}</td></> :
+              <td>{check.http_status ?? "—"}</td>}
             <td>{check.response_time_ms === null ? "—" : `${check.response_time_ms} ms`}</td>
             <td className="min-w-48 whitespace-normal">{check.error_message ?? "—"}</td>
           </tr>)}</tbody>

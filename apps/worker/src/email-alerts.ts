@@ -15,34 +15,43 @@ type Result =
   | { providerId: string }
   | { error: string; retryable: boolean };
 
-const eligible = `n.is_enabled AND n.configuration->>'recipient' = d.recipient
-  AND n.configuration->(CASE WHEN e.event_type = 'opened' THEN 'downtime' ELSE 'recovery' END) = 'true'::jsonb
-  AND CASE n.configuration->>'minimumSeverity'
-    WHEN 'critical' THEN i.severity = 'critical'
-    WHEN 'warning' THEN i.severity IN ('warning', 'critical')
-    ELSE true END`;
+const queuedAlert = "(d.incident_event_id IS NOT NULL OR d.ssl_monitor_id IS NOT NULL)";
+const eligible = `n.is_enabled AND n.configuration->>'recipient' = d.recipient AND (
+  (d.ssl_monitor_id IS NOT NULL AND n.configuration->'sslExpiry' = 'true'::jsonb AND EXISTS (
+    SELECT 1 FROM monitors m JOIN websites w ON w.id = m.website_id
+    WHERE m.id = d.ssl_monitor_id AND m.is_enabled AND m.archived_at IS NULL
+      AND w.is_active AND w.archived_at IS NULL AND w.base_url = m.target_url
+      AND m.ssl_expires_at = d.ssl_expires_at AND d.ssl_expires_at > now()
+  )) OR EXISTS (
+    SELECT 1 FROM incident_events e JOIN incidents i ON i.id = e.incident_id
+    WHERE e.id = d.incident_event_id AND i.id = d.incident_id
+      AND n.configuration->(CASE e.event_type WHEN 'opened' THEN 'downtime' WHEN 'recovered' THEN 'recovery' END) = 'true'::jsonb
+      AND CASE n.configuration->>'minimumSeverity'
+        WHEN 'critical' THEN i.severity = 'critical'
+        WHEN 'warning' THEN i.severity IN ('warning', 'critical')
+        ELSE true END
+  ))`;
 
 async function expirePending(db: Pool) {
   await db.query(`UPDATE notification_deliveries d SET status = 'failed', error_message = CASE
     WHEN d.lease_until <= now() THEN 'Delivery outcome unknown after the worker lost its lease.'
     WHEN d.attempt_count >= $1 THEN 'Delivery retry limit reached.' ELSE 'Alert expired before delivery.' END,
     lease_until = NULL, lease_token = NULL
-    WHERE d.status = 'pending' AND d.incident_event_id IS NOT NULL
+    WHERE d.status = 'pending' AND ${queuedAlert}
       AND (d.lease_until IS NULL OR d.lease_until <= now())
       AND (d.lease_until <= now() OR d.attempt_count >= $1 OR d.created_at < now() - interval '12 hours')`, [maxAttempts]);
   await db.query(`UPDATE notification_deliveries d SET status = 'cancelled', error_message = 'Recipient or preferences changed.',
     lease_until = NULL, lease_token = NULL
-    FROM notification_channels n, incident_events e, incidents i
-    WHERE d.channel_id = n.id AND e.id = d.incident_event_id AND i.id = d.incident_id AND d.status = 'pending'
+    FROM notification_channels n
+    WHERE d.channel_id = n.id AND d.status = 'pending' AND ${queuedAlert}
       AND d.lease_until IS NULL AND (${eligible}) IS NOT TRUE`);
 }
 
 async function claim(db: Pool, sender: string) {
   const { rows: [item] } = await db.query<Delivery>(`WITH ready AS (
       SELECT d.id FROM notification_deliveries d
-      JOIN notification_channels n ON n.id = d.channel_id JOIN incident_events e ON e.id = d.incident_event_id
-      JOIN incidents i ON i.id = d.incident_id
-      WHERE d.status = 'pending' AND d.next_attempt_at <= now() AND d.lease_until IS NULL
+      JOIN notification_channels n ON n.id = d.channel_id
+      WHERE d.status = 'pending' AND ${queuedAlert} AND d.next_attempt_at <= now() AND d.lease_until IS NULL
         AND d.attempt_count < $2 AND d.created_at >= now() - interval '12 hours' AND ${eligible}
       ORDER BY d.next_attempt_at, d.created_at, d.id LIMIT 1 FOR UPDATE OF d SKIP LOCKED
     )

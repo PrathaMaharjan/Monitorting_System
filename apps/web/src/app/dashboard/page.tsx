@@ -19,19 +19,20 @@ async function DashboardContent() {
   const params = [user.organization_id];
   const [org, summary, monitors, incidents, trend] = await Promise.all([
     db.query<{ name: string }>("SELECT name FROM organizations WHERE id = $1", params),
-    db.query<Summary>(`WITH scoped AS (SELECT m.id, (${monitorEnabled}) AS is_enabled ${monitorScope})
+    db.query<Summary>(`WITH scoped AS (SELECT m.id, m.type, (${monitorEnabled}) AS is_enabled ${monitorScope})
       SELECT (SELECT count(*)::int FROM scoped) total,
       (SELECT count(*)::int FROM scoped WHERE is_enabled) enabled,
       count(r.id)::int checks, (count(*) FILTER (WHERE r.status = 'success'))::int successful,
       round(avg(r.response_time_ms))::int response,
       (SELECT count(*)::int FROM incidents i JOIN scoped s ON s.id = i.monitor_id WHERE i.status <> 'resolved') incidents
-      FROM check_results r JOIN scoped s ON s.id = r.monitor_id WHERE r.checked_at >= now() - interval '24 hours'`, params),
+      FROM check_results r JOIN scoped s ON s.id = r.monitor_id
+      WHERE s.type IN ('http', 'api') AND r.checked_at >= now() - interval '24 hours'`, params),
     listMonitors(user.organization_id, { limit: 5, recent: true }),
     db.query<Incident>(`SELECT i.id, i.title, i.severity, i.status, i.started_at FROM incidents i
       JOIN (SELECT m.id ${monitorScope}) s ON s.id = i.monitor_id
       WHERE i.status <> 'resolved' ORDER BY i.started_at DESC LIMIT 5`, params),
     db.query<{ bucket: Date; response: number }>(`SELECT date_trunc('hour', r.checked_at, $2) AS bucket, round(avg(r.response_time_ms))::int response
-      FROM check_results r JOIN (SELECT m.id ${monitorScope}) s ON s.id = r.monitor_id
+      FROM check_results r JOIN (SELECT m.id ${monitorScope} AND m.type IN ('http', 'api')) s ON s.id = r.monitor_id
       WHERE r.checked_at >= now() - interval '24 hours' AND r.response_time_ms IS NOT NULL GROUP BY 1 ORDER BY 1`, [user.organization_id, nepalTimeZone]),
   ]);
   const stats = summary.rows[0];

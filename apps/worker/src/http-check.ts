@@ -1,7 +1,7 @@
 import { lookup } from "node:dns";
 import http from "node:http";
 import https from "node:https";
-import { isIP } from "node:net";
+import { isIP, type LookupFunction } from "node:net";
 import ipaddr from "ipaddr.js";
 
 export type CheckResult = {
@@ -47,6 +47,21 @@ function isPublic(address: string) {
   return ip.kind() === "ipv4" || (ip.toByteArray()[0] & 0xe0) === 0x20;
 }
 
+export function assertPublicHost(host: string) {
+  if (isIP(host) && !isPublic(host)) throw fail("The address is outside the public internet.");
+}
+
+export const publicLookup: LookupFunction = (hostname, _options, callback) => {
+  lookup(hostname, { all: true }, (error, records) => {
+    if (error) return callback(error, "", 0);
+    if (!records.length || records.some((record) => !isPublic(record.address))) {
+      return callback(fail("DNS returned a non-public address."), "", 0);
+    }
+    const selected = records.find((record) => record.family === 4) ?? records[0];
+    callback(null, selected.address, selected.family);
+  });
+};
+
 function fail(message: string) {
   return Object.assign(new Error(message), { code: "UNSAFE_TARGET" });
 }
@@ -57,7 +72,7 @@ function requestProbe(url: URL, signal: AbortSignal, startedAt: number, expected
     throw fail("Only public HTTP and HTTPS URLs on standard ports can be monitored.");
   }
   const host = url.hostname.replace(/^\[|\]$/g, "");
-  if (isIP(host) && !isPublic(host)) throw fail("The address is outside the public internet.");
+  assertPublicHost(host);
 
   const protocol = url.protocol === "https:" ? https : http;
   return new Promise<ProbeResponse>((resolve, reject) => {
@@ -67,17 +82,7 @@ function requestProbe(url: URL, signal: AbortSignal, startedAt: number, expected
       autoSelectFamily: false,
       method: "GET",
       headers: { "User-Agent": "Sitewatch-Uptime/1.0", Accept: api?.contentType ?? "*/*", "Accept-Encoding": "identity" },
-      lookup(hostname, _options, callback) {
-        lookup(hostname, { all: true }, (error, records) => {
-          if (error) return callback(error, "", 0);
-          if (!records.length || records.some((record) => !isPublic(record.address))) {
-            return callback(fail("DNS returned a non-public address."), "", 0);
-          }
-          // The same validated address is used for the connection.
-          const selected = records.find((record) => record.family === 4) ?? records[0];
-          callback(null, selected.address, selected.family);
-        });
-      },
+      lookup: publicLookup,
     };
     const request = protocol.request(url, options, (response) => {
       const status = response.statusCode ?? 0;
