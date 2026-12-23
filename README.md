@@ -76,11 +76,11 @@ Use the same Redis and worker processes as HTTP uptime monitoring. API results a
 
 Apply the database migrations before using incident detection. Three consecutive failures or timeouts open one incident for a monitor. A successful check resolves it and records the recovery. Open **Incidents** for its timeline and related checks. Administrators and managers can acknowledge, add notes, and resolve incidents manually.
 
-Open **Incidents → Maintenance windows** to schedule planned downtime for a website. The worker skips website and API checks during the window and resumes when it ends. The form accepts local time and the list displays UTC. Administrators and managers can cancel a future window or end an active one early.
+Open **Incidents → Maintenance windows** to schedule planned downtime for a website. The worker skips website and API checks during the window and resumes when it ends. The form and list use Nepal time. Administrators and managers can cancel a future window or end an active one early.
 
 ## Reports and CSV export
 
-Open **Reports** for uptime, response times, and incidents. Choose a website, a preset period, or custom UTC dates. Clicking a website name in the catalog opens its report. Export CSV downloads the selected report and date range.
+Open **Reports** for uptime, response times, and incidents. Choose a website, a preset period, or custom dates in Nepal time. Clicking a website name in the catalog opens its report. Export CSV downloads the selected report and date range with UTC timestamps.
 
 Website reports use the primary HTTP uptime monitor. Individual monitor reports include API checks. Availability is the percentage of recorded checks that passed. Timeouts and failed checks reduce it, while missing results and checks recorded during maintenance are excluded. Performance averages count only checks with response timings. Incident durations count the portion inside the selected period. Historical reports can include archived websites.
 

@@ -14,7 +14,7 @@ export async function listEndpointWebsites(organization: string) {
 export async function listEndpointMonitors(organization: string) {
   return (await db.query<EndpointMonitor>(`SELECT m.id, m.website_id, w.name AS website_name, w.is_active AS website_active,
     (w.base_url <> m.config->>'websiteUrl') AS needs_review,
-    m.name, m.interval_seconds, m.timeout_ms, m.config, m.is_enabled, m.last_status,
+    m.name, m.interval_seconds, m.timeout_ms, m.config, m.is_enabled, m.last_status, m.last_checked_at,
     (SELECT r.error_message FROM check_results r WHERE r.monitor_id = m.id AND r.checked_at = m.last_checked_at LIMIT 1) AS error_message
     FROM monitors m JOIN websites w ON w.id = m.website_id JOIN projects p ON p.id = w.project_id
     JOIN clients c ON c.id = p.client_id

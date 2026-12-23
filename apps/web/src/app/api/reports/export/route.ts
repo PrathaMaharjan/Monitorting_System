@@ -1,5 +1,6 @@
 import { requireRole } from "@/lib/authorize";
 import { readers } from "@/lib/catalog";
+import { nepalDate } from "@/lib/nepal-time";
 import { reportOptions } from "@/lib/report-options";
 import { mean, percentage, reportIncidents, reportMetrics } from "@/lib/report-db";
 import { csv } from "@/lib/report-csv";
@@ -32,7 +33,7 @@ export async function GET(request: Request) {
   }
   return new Response(contents, { headers: {
     "Content-Type": "text/csv; charset=utf-8",
-    "Content-Disposition": `attachment; filename="sitewatch-${options.kind}-${options.start.slice(0, 10)}.csv"`,
+    "Content-Disposition": `attachment; filename="sitewatch-${options.kind}-${nepalDate(options.start)}.csv"`,
     "Cache-Control": "private, no-store",
     "X-Content-Type-Options": "nosniff",
   } });

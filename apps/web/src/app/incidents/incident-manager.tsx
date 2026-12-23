@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Incident, IncidentFilters, IncidentFiltersOptions } from "@/lib/incidents";
+import { formatNepalTime } from "@/lib/nepal-time";
 
 const statusOptions = [["all", "All"], ["active", "Active"], ["open", "Open"], ["acknowledged", "Acknowledged"], ["resolved", "Resolved"]];
 const eventLabels: Record<string, string> = {
   opened: "Opened", recovered: "Recovered", acknowledge: "Acknowledged", resolve: "Resolved", note: "Note",
   monitor_archived: "Monitor archived",
 };
-const time = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
-const utc = (value: string) => time.format(new Date(value)) + " UTC";
+const incidentTime = (value: string) => `${formatNepalTime(value)} Nepal time`;
 
 function duration(start: string, end: string) {
   const mins = Math.max(0, Math.floor((Date.parse(end) - Date.parse(start)) / 60000));
@@ -59,10 +59,10 @@ export default function IncidentManager({ items, page, hasMore, filters, options
     {items.map((item) => <details key={item.id} className="panel p-4" data-incident={item.id}>
       <summary className="cursor-pointer"><strong>{item.title}</strong> <span className={`status-pill ${item.status === "resolved" ? "success" : "failure"}`}>{item.status}</span>
         <span className="ml-2 text-sm capitalize">{item.severity}</span>
-        <span className="ml-3 text-sm text-slate-600">{item.website} · {utc(item.started_at)} · {item.resolved_at ? duration(item.started_at, item.resolved_at) : "Ongoing"}</span></summary>
+        <span className="ml-3 text-sm text-slate-600">{item.website} · {incidentTime(item.started_at)} · {item.resolved_at ? duration(item.started_at, item.resolved_at) : "Ongoing"}</span></summary>
       <div className="mt-4 grid gap-4">
         <p className="text-sm text-slate-600">{item.client} / {item.project} / {item.website} · {item.monitor}</p>
-        {item.resolved_at && <p className="text-sm">Resolved {utc(item.resolved_at)}</p>}
+        {item.resolved_at && <p className="text-sm">Resolved {incidentTime(item.resolved_at)}</p>}
         {item.latest_error && <p className="text-sm">Last failure: {item.latest_error}</p>}
         {canEdit && item.status !== "resolved" && <div className="flex flex-wrap gap-3">
           {item.status === "open" && <button type="button" className="primary-button" disabled={busy} onClick={() => void action(item.id, "acknowledge")}>Acknowledge</button>}
@@ -70,11 +70,11 @@ export default function IncidentManager({ items, page, hasMore, filters, options
         </div>}
         <div><h3 className="font-semibold">Timeline</h3>
           <ul className="mt-2 grid gap-2 text-sm">{item.events.map((event) => <li key={event.id} className="border-l pl-3">
-            <strong>{eventLabels[event.event_type] ?? event.event_type}</strong> · {utc(event.created_at)}
+            <strong>{eventLabels[event.event_type] ?? event.event_type}</strong> · {incidentTime(event.created_at)}
             <p className="whitespace-pre-wrap break-words">{event.message}</p>
           </li>)}</ul></div>
         {item.checks.length > 0 && <div><h3 className="font-semibold">Related checks</h3>
-          <ul className="mt-2 grid gap-1 text-sm">{item.checks.map((check) => <li key={check.id}>{utc(check.checked_at)} · {check.status}{check.http_status ? ` · HTTP ${check.http_status}` : ""}{check.error_message ? ` · ${check.error_message}` : ""}</li>)}</ul>
+          <ul className="mt-2 grid gap-1 text-sm">{item.checks.map((check) => <li key={check.id}>{incidentTime(check.checked_at)} · {check.status}{check.http_status ? ` · HTTP ${check.http_status}` : ""}{check.error_message ? ` · ${check.error_message}` : ""}</li>)}</ul>
         </div>}
         {canEdit && <form className="team-form !p-0" onSubmit={async (event) => {
           event.preventDefault(); const form = event.currentTarget; const values = new FormData(form);

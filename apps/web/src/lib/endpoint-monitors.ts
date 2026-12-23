@@ -19,5 +19,6 @@ export type EndpointMonitor = {
   config: EndpointConfig;
   is_enabled: boolean;
   last_status: string | null;
+  last_checked_at: Date | string | null;
   error_message: string | null;
 };

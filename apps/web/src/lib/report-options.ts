@@ -1,4 +1,5 @@
 import { validId } from "./catalog";
+import { parseNepalDateTime } from "./nepal-time";
 
 export const reportKinds = ["uptime", "performance", "incidents"] as const;
 export const reportWindows = ["24h", "7d", "30d", "custom"] as const;
@@ -11,12 +12,6 @@ export type ReportOptions = {
   kind: Kind; window: Window; group: "website" | "monitor"; website: string | null;
   start: string; end: string; from: string; to: string;
 };
-
-function utcDate(value: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return NaN;
-  const parsed = Date.parse(value + "T00:00:00.000Z");
-  return Number.isFinite(parsed) && new Date(parsed).toISOString().slice(0, 10) === value ? parsed : NaN;
-}
 
 export function reportOptions(input: URLSearchParams, now: number, useExactRange = false): ReportOptions | null {
   const kind = reportKinds.find((item) => item === input.get("kind")) ?? "uptime";
@@ -32,8 +27,8 @@ export function reportOptions(input: URLSearchParams, now: number, useExactRange
     start = Date.parse(input.get("start") ?? "");
     end = Date.parse(input.get("end") ?? "");
   } else if (window === "custom") {
-    start = utcDate(from);
-    end = utcDate(to) + day;
+    start = parseNepalDateTime(`${from}T00:00`);
+    end = parseNepalDateTime(`${to}T00:00`) + day;
   } else {
     start = now - hours[window] * 3600000;
     end = now;

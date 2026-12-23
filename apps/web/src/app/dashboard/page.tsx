@@ -7,10 +7,10 @@ import { Workspace } from "@/components/workspace";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { listMonitors, monitorEnabled, monitorScope } from "@/lib/monitor-db";
+import { formatNepalTime, nepalTimeZone } from "@/lib/nepal-time";
 
 type Incident = { id: string; title: string; severity: string; status: string; started_at: Date };
 type Summary = { total: number; enabled: number; checks: number; successful: number; response: number | null; incidents: number };
-const time = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 
 async function DashboardContent() {
   const user = await currentUser();
@@ -30,9 +30,9 @@ async function DashboardContent() {
     db.query<Incident>(`SELECT i.id, i.title, i.severity, i.status, i.started_at FROM incidents i
       JOIN (SELECT m.id ${monitorScope}) s ON s.id = i.monitor_id
       WHERE i.status <> 'resolved' ORDER BY i.started_at DESC LIMIT 5`, params),
-    db.query<{ bucket: Date; response: number }>(`SELECT date_trunc('hour', r.checked_at, 'UTC') AS bucket, round(avg(r.response_time_ms))::int response
+    db.query<{ bucket: Date; response: number }>(`SELECT date_trunc('hour', r.checked_at, $2) AS bucket, round(avg(r.response_time_ms))::int response
       FROM check_results r JOIN (SELECT m.id ${monitorScope}) s ON s.id = r.monitor_id
-      WHERE r.checked_at >= now() - interval '24 hours' AND r.response_time_ms IS NOT NULL GROUP BY 1 ORDER BY 1`, params),
+      WHERE r.checked_at >= now() - interval '24 hours' AND r.response_time_ms IS NOT NULL GROUP BY 1 ORDER BY 1`, [user.organization_id, nepalTimeZone]),
   ]);
   const stats = summary.rows[0];
   const maximum = Math.max(1, ...trend.rows.map((row) => row.response));
@@ -48,9 +48,9 @@ async function DashboardContent() {
       <div className="metric-top"><span>{label}</span><span className={`metric-icon ${color}`}><Icon size={17} /></span></div><strong>{value}</strong><small>{detail}</small>
     </article>)}</div>
     <div className="overview-grid">
-      <section className="panel"><div className="panel-heading"><div><h2>Response time</h2><p>Hourly average · UTC</p></div><ArrowDownRight size={19} /></div>
+      <section className="panel"><div className="panel-heading"><div><h2>Response time</h2><p>Hourly average · Nepal time</p></div><ArrowDownRight size={19} /></div>
         {trend.rows.length === 0 ? <div className="chart-empty"><div className="empty"><Activity size={23} /><strong>No response data yet</strong><span>Results will appear after monitors run.</span></div></div> :
-          <div className="chart" aria-label="Hourly average response time">{trend.rows.map((row) => <div key={row.bucket.toISOString()} title={`${time.format(row.bucket)} UTC · ${row.response} ms`} className="chart-column"><div style={{ height: `${Math.max(3, row.response / maximum * 100)}%` }} /><span className="sr-only">{time.format(row.bucket)} UTC, {row.response} ms</span></div>)}</div>}
+          <div className="chart" aria-label="Hourly average response time">{trend.rows.map((row) => <div key={row.bucket.toISOString()} title={`${formatNepalTime(row.bucket)} · ${row.response} ms`} className="chart-column"><div style={{ height: `${Math.max(3, row.response / maximum * 100)}%` }} /><span className="sr-only">{formatNepalTime(row.bucket)} Nepal time, {row.response} ms</span></div>)}</div>}
       </section>
       <section className="panel" id="incidents"><div className="panel-heading"><div><h2>Active incidents</h2><p>Latest open and acknowledged issues</p></div><Link href="/incidents?status=active" aria-label="View active incidents"><Bell size={19} /></Link></div>
         {incidents.rows.length ? <ul className="incident-list">{incidents.rows.map((incident) => <li key={incident.id}><strong>{incident.title}</strong><span>{incident.severity} · {incident.status}</span></li>)}</ul> : <div className="empty"><CheckCircle2 size={23} /><strong>No active incidents</strong><span>Open incidents will appear here.</span></div>}

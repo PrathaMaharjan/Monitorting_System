@@ -5,13 +5,13 @@ import { Activity, CheckCircle2, Clock3, Download } from "lucide-react";
 import { Workspace } from "@/components/workspace";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { formatNepalTime, nepalBucketStart } from "@/lib/nepal-time";
 import { mean, percentage, reportIncidents, reportMetrics, reportTrend, reportWebsites, type IncidentRow, type Metrics, type Trend } from "@/lib/report-db";
 import { reportLink, reportOptions, type ReportOptions } from "@/lib/report-options";
 import ReportFilters from "./report-filters";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 const labels = { uptime: "Uptime", performance: "Performance", incidents: "Incidents" };
-const formatUtc = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 const pct = (value: number | null) => value === null ? "No data" : `${value.toFixed(2)}%`;
 const ms = (value: number | null) => value === null ? "No data" : `${value} ms`;
 
@@ -21,7 +21,7 @@ function Chart({ options, trend }: { options: ReportOptions; trend: Trend[] }) {
   const end = Date.parse(options.end);
   const hour = end - rangeStart <= 86_400_000;
   const stride = hour ? 3600000 : 86_400_000;
-  const start = Math.floor(rangeStart / stride) * stride;
+  const start = nepalBucketStart(rangeStart, stride);
   const byTime = new Map(trend.map((row) => [row.bucket.getTime(), row]));
   const max = uptime ? 100 : Math.max(1, ...trend.map((row) => row.response ?? 0));
   const slots = Array.from({ length: Math.ceil((end - start) / stride) }, (_, index) => {
@@ -31,14 +31,14 @@ function Chart({ options, trend }: { options: ReportOptions; trend: Trend[] }) {
   });
   const title = uptime ? "Availability trend" : "Response time trend";
   return <section className="panel">
-    <div className="panel-heading"><div><h2>{title}</h2><p>{hour ? "Hourly" : "Daily"} · UTC · Blank buckets have no data</p></div>
+    <div className="panel-heading"><div><h2>{title}</h2><p>{hour ? "Hourly" : "Daily"} · Nepal time · Blank buckets have no data</p></div>
       {uptime ? <CheckCircle2 size={19} /> : <Activity size={19} />}</div>
     {slots.every(({ value }) => value === null)
       ? <div className="empty"><strong>No measurements in this period</strong></div>
       : <>
         <div className="chart" aria-label={title} style={slots.length > 120 ? { gap: 0 } : undefined}>
           {slots.map(({ time, value }) => {
-            const label = `${formatUtc.format(time)} UTC · ${uptime ? pct(value) : ms(value)}`;
+            const label = `${formatNepalTime(time)} Nepal time · ${uptime ? pct(value) : ms(value)}`;
             return <div className="chart-column" key={time} title={label}>
               {value !== null && <div style={{ height: `${Math.max(1, value / max * 100)}%` }} />}
               <span className="sr-only">{label}</span>
@@ -46,7 +46,7 @@ function Chart({ options, trend }: { options: ReportOptions; trend: Trend[] }) {
           })}
         </div>
         <div className="mx-4 mb-4 flex justify-between text-xs text-slate-600">
-          <span>{formatUtc.format(rangeStart)}</span><span>{formatUtc.format(end)} UTC</span>
+          <span>{formatNepalTime(rangeStart)}</span><span>{formatNepalTime(end)} Nepal time</span>
         </div>
       </>}
   </section>;
@@ -97,11 +97,11 @@ function IncidentsReport({ rows }: { rows: IncidentRow[] }) {
   return <section className="panel table-scroll" aria-label="Incident report">
     <div className="panel-heading"><div><h2>Incidents during the selected period</h2><p>Duration counts only the part inside the selected period.</p></div><Clock3 size={19} /></div>
     {!rows.length ? <div className="empty"><strong>No incidents in this period</strong></div> : <table>
-      <thead><tr><th>Incident</th><th>Website</th><th>Severity</th><th>Status</th><th>Started (UTC)</th><th>Resolved (UTC)</th><th>Duration in period</th></tr></thead>
+      <thead><tr><th>Incident</th><th>Website</th><th>Severity</th><th>Status</th><th>Started (Nepal time)</th><th>Resolved (Nepal time)</th><th>Duration in period</th></tr></thead>
       <tbody>{rows.slice(0, 100).map((row, index) => <tr key={index}>
         <td><strong>{row.title}</strong><p className="text-xs text-slate-600">{row.monitor}</p></td>
-        <td>{row.website}</td><td>{row.severity}</td><td>{row.status}</td><td>{formatUtc.format(row.started_at)}</td>
-        <td>{row.resolved_at ? formatUtc.format(row.resolved_at) : "—"}</td><td>{duration(row.duration_seconds)}</td>
+        <td>{row.website}</td><td>{row.severity}</td><td>{row.status}</td><td>{formatNepalTime(row.started_at)}</td>
+        <td>{row.resolved_at ? formatNepalTime(row.resolved_at) : "—"}</td><td>{duration(row.duration_seconds)}</td>
       </tr>)}</tbody>
     </table>}
     {rows.length > 100 && <p className="px-4 py-3 text-sm">Showing the latest 100 incidents. The CSV includes the full period.</p>}
@@ -137,7 +137,7 @@ async function Content({ searchParams }: Props) {
         className={options.kind === kind ? "primary-button" : "time-chip"}>{label}</Link>)}</nav>
     <ReportFilters options={options} websites={websites} key={reportLink(options).toString()} />
     {!parsed ? <p className="form-error" role="alert">Enter a valid date range of at most 366 days.</p> : <>
-      <p className="text-sm text-slate-600">{formatUtc.format(new Date(options.start))} to {formatUtc.format(new Date(options.end))} UTC</p>
+      <p className="text-sm text-slate-600">{formatNepalTime(options.start)} to {formatNepalTime(options.end)} Nepal time</p>
       {options.kind === "incidents" ? <IncidentsReport rows={incidents} /> : <MetricsReport options={options} rows={rows} trend={trend} />}
     </>}
   </Workspace>;

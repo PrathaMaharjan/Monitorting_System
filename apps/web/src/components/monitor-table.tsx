@@ -1,8 +1,7 @@
 import { Radio } from "lucide-react";
 import Link from "next/link";
 import type { MonitorRow } from "@/lib/monitor-db";
-
-const time = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+import { formatNepalTime } from "@/lib/nepal-time";
 
 export function MonitorTable({ rows, showInterval = false }: { rows: MonitorRow[]; showInterval?: boolean }) {
   if (!rows.length) {
@@ -25,7 +24,7 @@ export function MonitorTable({ rows, showInterval = false }: { rows: MonitorRow[
           {showInterval && <th scope="col">Check interval</th>}
           <th scope="col">HTTP code</th>
           <th scope="col">Response time</th>
-          <th scope="col">Last check (UTC)</th>
+          <th scope="col">Last check (Nepal time)</th>
         </tr>
       </thead>
       <tbody>
@@ -40,7 +39,7 @@ export function MonitorTable({ rows, showInterval = false }: { rows: MonitorRow[
             {showInterval && <td>{monitor.interval_seconds} s</td>}
             <td>{monitor.http_status ?? "—"}</td>
             <td>{monitor.response_time_ms === null ? "—" : `${monitor.response_time_ms} ms`}</td>
-            <td>{monitor.last_checked_at ? time.format(monitor.last_checked_at) : "—"}</td>
+            <td>{monitor.last_checked_at ? formatNepalTime(monitor.last_checked_at) : "—"}</td>
           </tr>;
         })}
       </tbody>

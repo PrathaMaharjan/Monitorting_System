@@ -4,9 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type { MaintenanceWindow } from "@/lib/incidents";
-
-const time = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
-const utc = (value: string) => time.format(new Date(value)) + " UTC";
+import { formatNepalTime, parseNepalDateTime } from "@/lib/nepal-time";
 
 export default function MaintenanceManager({ websites, windows, canEdit }: {
   websites: { id: string; name: string }[]; windows: MaintenanceWindow[]; canEdit: boolean;
@@ -29,13 +27,13 @@ export default function MaintenanceManager({ websites, windows, canEdit }: {
 
   async function schedule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = event.currentTarget; const data = new FormData(form);
-    const starts = new Date(String(data.get("starts")));
-    const ends = new Date(String(data.get("ends")));
-    if (Number.isNaN(starts.getTime()) || Number.isNaN(ends.getTime()) || starts >= ends) {
+    const starts = parseNepalDateTime(String(data.get("starts")));
+    const ends = parseNepalDateTime(String(data.get("ends")));
+    if (!Number.isFinite(starts) || !Number.isFinite(ends) || starts >= ends) {
       setError("Choose an end time after the start time."); return;
     }
     if (await send("POST", { website: String(data.get("website")), description: String(data.get("description")),
-      starts: starts.toISOString(), ends: ends.toISOString() })) form.reset();
+      starts: new Date(starts).toISOString(), ends: new Date(ends).toISOString() })) form.reset();
   }
 
   return <>
@@ -43,10 +41,10 @@ export default function MaintenanceManager({ websites, windows, canEdit }: {
     {message && <p role="status">{message}</p>}
     <section aria-label="Maintenance windows" className="panel table-scroll">
       {!windows.length ? <div className="empty"><strong>No maintenance windows</strong></div> : <table>
-        <thead><tr><th>Website</th><th>Start</th><th>End</th><th>Status</th>{canEdit && <th>Actions</th>}</tr></thead>
+        <thead><tr><th>Website</th><th>Start (Nepal time)</th><th>End (Nepal time)</th><th>Status</th>{canEdit && <th>Actions</th>}</tr></thead>
         <tbody>{windows.map((item) => <tr key={item.id}>
           <td><strong>{item.website}</strong>{item.description && <p className="text-xs text-slate-600">{item.description}</p>}</td>
-          <td>{utc(item.starts_at)}</td><td>{utc(item.ends_at)}</td><td>{item.state}</td>
+          <td>{formatNepalTime(item.starts_at)}</td><td>{formatNepalTime(item.ends_at)}</td><td>{item.state}</td>
           {canEdit && <td>{item.state !== "Ended" && <button className="underline" type="button" disabled={busy}
             onClick={() => void send("DELETE", { id: item.id })}>{item.state === "Scheduled" ? "Cancel" : "End now"}</button>}</td>}
         </tr>)}</tbody></table>}
@@ -59,8 +57,8 @@ export default function MaintenanceManager({ websites, windows, canEdit }: {
           {websites.map((website) => <option key={website.id} value={website.id}>{website.name}</option>)}
         </select></label>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label>Start (local time)<input type="datetime-local" name="starts" required /></label>
-          <label>End (local time)<input type="datetime-local" name="ends" required /></label>
+          <label>Start (Nepal time)<input type="datetime-local" name="starts" required /></label>
+          <label>End (Nepal time)<input type="datetime-local" name="ends" required /></label>
         </div>
         <label>Description<input name="description" maxLength={500} /></label>
         <button className="primary-button" disabled={busy || !websites.length}>Schedule maintenance</button>

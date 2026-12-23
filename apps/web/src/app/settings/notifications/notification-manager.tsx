@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type { Channel, DeliveryRow } from "@/lib/notification-db";
+import { formatNepalTime } from "@/lib/nepal-time";
 
-const time = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 const levels: Record<string, string> = { all: "All severities", warning: "Warning and critical", critical: "Critical only" };
 
 export default function NotificationManager({ channels, deliveries }: { channels: Channel[]; deliveries: DeliveryRow[] }) {
@@ -75,7 +75,7 @@ export default function NotificationManager({ channels, deliveries }: { channels
     <section aria-label="Delivery history" className="panel table-scroll">
       <div className="panel-heading"><div><h2>Delivery history</h2><p>Latest 50 alerts. Accepted means the SMTP server accepted the message for sending.</p></div></div>
       {!deliveries.length ? <div className="empty"><strong>No email alerts yet</strong></div> : <table>
-        <thead><tr><th>Recipient</th><th>Alert</th><th>Incident</th><th>Status</th><th>Queued (UTC)</th></tr></thead>
+        <thead><tr><th>Recipient</th><th>Alert</th><th>Incident</th><th>Status</th><th>Queued (Nepal time)</th></tr></thead>
         <tbody>{deliveries.map((delivery) => <tr key={delivery.id}>
           <td>{delivery.recipient ?? "—"}</td><td>{delivery.event_type === "opened" ? "Downtime" : delivery.event_type === "recovered" ? "Recovery" : "—"}</td>
           <td>{delivery.title}</td><td>
@@ -83,7 +83,7 @@ export default function NotificationManager({ channels, deliveries }: { channels
               {delivery.status === "sent" ? "Accepted" : delivery.status}
             </span>
             {delivery.error_message && <p className="mt-1 text-xs text-slate-600">{delivery.error_message}</p>}
-          </td><td>{time.format(delivery.created_at)}</td>
+          </td><td>{formatNepalTime(delivery.created_at)}</td>
         </tr>)}</tbody>
       </table>}
     </section>

@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { nepalTimeZone } from "./nepal-time";
 import type { ReportOptions } from "./report-options";
 
 export type Metrics = {
@@ -58,9 +59,9 @@ export async function reportMetrics(organization: string, options: ReportOptions
 export async function reportTrend(organization: string, options: ReportOptions) {
   const interval = Date.parse(options.end) - Date.parse(options.start) <= 86_400_000 ? "hour" : "day";
   return (await db.query<Trend>(`${measurementCte(options.group)}
-    SELECT date_trunc('${interval}', checked_at, 'UTC') AS bucket, count(*)::int AS checks,
+    SELECT date_trunc('${interval}', checked_at, $5) AS bucket, count(*)::int AS checks,
       count(*) FILTER (WHERE status = 'success')::int AS ok, round(avg(response_time_ms))::int AS response
-    FROM measured GROUP BY 1 ORDER BY 1`, [organization, options.website, options.start, options.end])).rows;
+    FROM measured GROUP BY 1 ORDER BY 1`, [organization, options.website, options.start, options.end, nepalTimeZone])).rows;
 }
 
 export async function reportIncidents(organization: string, options: ReportOptions, preview = false) {

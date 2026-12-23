@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { nepalDate } from "@/lib/nepal-time";
 import type { ReportOptions } from "@/lib/report-options";
 
 export default function ReportFilters({ options, websites }: {
@@ -23,8 +24,8 @@ export default function ReportFilters({ options, websites }: {
       {options.kind === "incidents" && <input type="hidden" name="group" value={options.group} />}
     </div>
     {window === "custom" && <div className="grid gap-3 sm:grid-cols-2">
-      <label>From (UTC)<input type="date" name="from" required defaultValue={options.from || options.start.slice(0, 10)} /></label>
-      <label>Through (UTC)<input type="date" name="to" required defaultValue={options.to || options.end.slice(0, 10)} /></label>
+      <label>From (Nepal time)<input type="date" name="from" required defaultValue={options.from || nepalDate(options.start)} /></label>
+      <label>Through (Nepal time)<input type="date" name="to" required defaultValue={options.to || nepalDate(options.end)} /></label>
     </div>}
     <button className="primary-button">Apply filters</button>
   </form>;

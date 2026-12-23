@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type { EndpointMonitor } from "@/lib/endpoint-monitors";
+import { formatNepalTime } from "@/lib/nepal-time";
 
 type Props = { items: EndpointMonitor[]; websites: { id: string; name: string }[]; canEdit: boolean };
 
@@ -63,7 +64,7 @@ export default function EndpointManager({ items, websites, canEdit }: Props) {
     {error && <p role="alert" className="form-error">{error}</p>}
     <section className="panel table-scroll" aria-label="API monitors">
       {items.length ? <table>
-        <thead><tr><th>Monitor</th><th>Website</th><th>Path</th><th>Interval</th><th>Latest status</th>{canEdit && <th>Actions</th>}</tr></thead>
+        <thead><tr><th>Monitor</th><th>Website</th><th>Path</th><th>Interval</th><th>Latest status</th><th>Last check (Nepal time)</th>{canEdit && <th>Actions</th>}</tr></thead>
         <tbody>{items.map((item) => {
           const status = item.needs_review ? "Website changed" :
             !item.is_enabled || !item.website_active ? "Paused" : item.last_status ?? "Awaiting check";
@@ -73,6 +74,7 @@ export default function EndpointManager({ items, websites, canEdit }: Props) {
             <td><span className={`status-pill ${["success", "failure", "timeout"].includes(status) ? status : "waiting"}`}>{status}</span>
               {item.needs_review && <div className="mt-1 text-xs">Review and save the monitor to resume.</div>}
               {item.error_message && item.last_status === status && <div className="mt-1 text-xs">{item.error_message}</div>}</td>
+            <td>{item.last_checked_at ? formatNepalTime(item.last_checked_at) : "—"}</td>
             {canEdit && <td className="space-x-3"><button type="button" className="underline" disabled={pending}
               onClick={() => { setEditing(item); setArchiving(null); setError(""); document.getElementById("api-editor")?.scrollIntoView(); }}>Edit</button>
               <button type="button" className="underline text-red-700" disabled={pending}
