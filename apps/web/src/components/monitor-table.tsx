@@ -32,7 +32,7 @@ export function MonitorTable({ rows, showInterval = false }: { rows: MonitorRow[
           const status = monitor.is_enabled ? (monitor.last_status ?? "Awaiting check") : "Paused";
           const tone = monitor.is_enabled ? (monitor.last_status ?? "waiting") : "waiting";
           return <tr key={monitor.id}>
-            <td><strong>{monitor.name}</strong></td>
+            <td><Link className="font-semibold underline" href={`/monitors/${monitor.id}`}>{monitor.name}</Link></td>
             <td>{monitor.website}</td>
             <td className="uppercase">{monitor.type}</td>
             <td><span className={`status-pill ${tone}`}>{status}</span></td>

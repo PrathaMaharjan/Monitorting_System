@@ -29,7 +29,7 @@ async function MonitorsContent({ searchParams }: Props) {
 
   return <Workspace user={user} organization={organization.rows[0]?.name ?? "Workspace"} section="Monitors">
     <div className="page-heading">
-      <div><h1>Monitors</h1><p>Inspect website and API checks, their schedules, and their latest results.</p></div>
+      <div><h1>Monitors</h1><p>Select a monitor to see its past checks.</p></div>
       <div className="flex flex-wrap gap-2">
         <Link className="time-chip" href="/websites">Manage websites</Link>
         <Link className="time-chip" href="/api-monitors">Manage API monitors</Link>

@@ -1,8 +1,10 @@
 import { db } from "@/lib/db";
 
-export const monitorScope = `FROM monitors m JOIN websites w ON w.id = m.website_id
+const monitorOrganizationScope = `FROM monitors m JOIN websites w ON w.id = m.website_id
   JOIN projects p ON p.id = w.project_id JOIN clients c ON c.id = p.client_id
-  WHERE c.organization_id = $1 AND w.archived_at IS NULL AND m.archived_at IS NULL`;
+  WHERE c.organization_id = $1`;
+
+export const monitorScope = `${monitorOrganizationScope} AND w.archived_at IS NULL AND m.archived_at IS NULL`;
 
 export const monitorEnabled = `m.is_enabled AND w.is_active AND
   (m.type <> 'api' OR m.config->>'websiteUrl' = w.base_url)`;
@@ -31,4 +33,29 @@ export async function listMonitors(organization: string, { limit, offset = 0, re
     ${monitorScope} ORDER BY ${order} LIMIT $2 OFFSET $3`,
     [organization, limit, offset]);
   return rows;
+}
+
+type MonitorDetails = Pick<MonitorRow, "id" | "name" | "website" | "type" | "interval_seconds"> & { archived: boolean };
+type CheckRow = {
+  id: string;
+  checked_at: Date;
+  status: "success" | "failure" | "timeout";
+  http_status: number | null;
+  response_time_ms: number | null;
+  error_message: string | null;
+};
+
+export async function monitorHistory(organization: string, monitorId: string, before: string | null, limit: number) {
+  const { rows: [monitor] } = await db.query<MonitorDetails>(`SELECT m.id, m.name, w.name AS website, m.type,
+    m.interval_seconds, (m.archived_at IS NOT NULL OR w.archived_at IS NOT NULL) AS archived
+    ${monitorOrganizationScope} AND m.id = $2`, [organization, monitorId]);
+  if (!monitor) return null;
+
+  const { rows: checks } = await db.query<CheckRow>(`WITH scoped AS (SELECT m.id ${monitorOrganizationScope} AND m.id = $2)
+    SELECT r.id, r.checked_at, r.status, r.http_status, r.response_time_ms, r.error_message
+    FROM scoped s JOIN check_results r ON r.monitor_id = s.id
+    LEFT JOIN check_results cursor ON cursor.monitor_id = s.id AND cursor.id = $3
+    WHERE cursor.id IS NULL OR (r.checked_at, r.id) < (cursor.checked_at, cursor.id)
+    ORDER BY r.checked_at DESC, r.id DESC LIMIT $4`, [organization, monitorId, before, limit]);
+  return { monitor, checks };
 }

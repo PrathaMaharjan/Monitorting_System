@@ -69,7 +69,7 @@ export default function EndpointManager({ items, websites, canEdit }: Props) {
           const status = item.needs_review ? "Website changed" :
             !item.is_enabled || !item.website_active ? "Paused" : item.last_status ?? "Awaiting check";
           return <tr key={item.id}>
-            <td><strong>{item.name}</strong></td><td>{item.website_name}</td>
+            <td><Link className="font-semibold underline" href={`/monitors/${item.id}`}>{item.name}</Link></td><td>{item.website_name}</td>
             <td className="max-w-64 truncate" title={item.config.path}>{item.config.path}</td><td>{item.interval_seconds} s</td>
             <td><span className={`status-pill ${["success", "failure", "timeout"].includes(status) ? status : "waiting"}`}>{status}</span>
               {item.needs_review && <div className="mt-1 text-xs">Review and save the monitor to resume.</div>}
