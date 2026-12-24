@@ -1,5 +1,6 @@
 import { type Job, type Queue } from "bullmq";
 import type { Pool } from "pg";
+import { checkDomain } from "./domain-check.js";
 import { checkHttp } from "./http-check.js";
 import { checkSsl } from "./ssl-check.js";
 
@@ -19,6 +20,7 @@ const available = `m.is_enabled AND m.archived_at IS NULL AND w.is_active AND w.
       AND to_jsonb(w.http_expected_status) = m.config->'expected')
     OR (m.type = 'api' AND m.config->>'kind' = 'http-endpoint' AND w.base_url = m.config->>'websiteUrl')
     OR (m.type = 'ssl' AND w.base_url LIKE 'https://%' AND m.target_url = w.base_url)
+    OR (m.type = 'domain' AND m.target_url = w.base_url)
   )
   AND NOT EXISTS (SELECT 1 FROM maintenance_windows mw
     WHERE mw.website_id = w.id AND mw.starts_at <= now() AND mw.ends_at > now())`;
@@ -52,6 +54,16 @@ async function dispatch(db: Pool, queue: Queue) {
     last_status = NULL, last_checked_at = NULL, next_check_at = NULL, consecutive_failures = 0
   WHERE current_monitor.target_url IS DISTINCT FROM EXCLUDED.target_url`);
 
+  await db.query(`INSERT INTO monitors AS current_monitor (
+    website_id, name, type, target_url, interval_seconds, timeout_ms
+  )
+  SELECT id, 'Domain expiration', 'domain', base_url, 86400, 12000
+  FROM websites WHERE is_active AND archived_at IS NULL
+  ON CONFLICT (website_id) WHERE type = 'domain' DO UPDATE SET
+    target_url = EXCLUDED.target_url, updated_at = now(), domain_expires_at = NULL, registered_domain = NULL,
+    last_status = NULL, last_checked_at = NULL, next_check_at = NULL, consecutive_failures = 0
+  WHERE current_monitor.target_url IS DISTINCT FROM EXCLUDED.target_url`);
+
   const { rows } = await db.query<{ id: string; revision: Date; slot: string }>(`SELECT m.id, m.updated_at AS revision,
       floor(extract(epoch FROM now()) / m.interval_seconds)::bigint AS slot
     FROM monitors m JOIN websites w ON w.id = m.website_id
@@ -76,7 +88,19 @@ async function check(db: Pool, jobId: string, { monitorId, revision }: UptimeJob
   if (!target) return;
 
   const ssl = target.type === "ssl" ? await checkSsl(target.target_url, target.timeout_ms) : null;
-  const result = ssl ?? await checkHttp(target.target_url, target.timeout_ms, target.config.expected,
+  const domain = target.type === "domain" ? await checkDomain(target.target_url, target.timeout_ms) : null;
+  const override = domain?.registration.domain ? (await db.query<{ expires_at: Date; registrar: string | null }>(`
+    SELECT o.expires_at, o.registrar FROM monitors m
+    JOIN websites w ON w.id = m.website_id JOIN projects p ON p.id = w.project_id JOIN clients c ON c.id = p.client_id
+    JOIN domain_expiry_overrides o ON o.organization_id = c.organization_id AND o.domain_name = $2
+    WHERE m.id = $1`, [monitorId, domain.registration.domain])).rows[0] : undefined;
+  if (domain && override) {
+    domain.status = "success";
+    domain.error = null;
+    domain.registration = { ...domain.registration, state: "registered", expiresAt: override.expires_at.toISOString(),
+      expirySource: "Manual", registrar: override.registrar ?? domain.registration.registrar };
+  }
+  const result = ssl ?? domain ?? await checkHttp(target.target_url, target.timeout_ms, target.config.expected,
     target.type === "api" ? { contentType: target.config.contentType, requiredFields: target.config.requiredFields } : undefined);
   const certificate = ssl?.certificate;
   // Serialize writes for this monitor. An already recorded job cannot advance its counters a second time.
@@ -95,10 +119,13 @@ async function check(db: Pool, jobId: string, { monitorId, revision }: UptimeJob
     UPDATE monitors m SET last_checked_at = r.checked_at, last_status = r.status,
       next_check_at = r.checked_at + make_interval(secs => m.interval_seconds),
       ssl_expires_at = CASE WHEN m.type = 'ssl' THEN $9::timestamptz ELSE m.ssl_expires_at END,
+      domain_expires_at = CASE WHEN m.type = 'domain' THEN $10::timestamptz ELSE m.domain_expires_at END,
+      registered_domain = CASE WHEN m.type = 'domain' THEN $11::text ELSE m.registered_domain END,
       consecutive_failures = CASE WHEN r.status = 'success' THEN 0 ELSE m.consecutive_failures + 1 END
     FROM recorded r WHERE m.id = r.monitor_id`, [
     monitorId, revision, jobId, result.status, result.httpStatus, result.responseTimeMs, result.error,
-    JSON.stringify(certificate ?? {}), certificate?.expiresAt ?? null,
+    JSON.stringify(certificate ?? domain?.registration ?? {}), certificate?.expiresAt ?? null,
+    domain?.registration.expiresAt ?? null, domain?.registration.domain ?? null,
   ]);
 }
 

@@ -15,13 +15,21 @@ type Result =
   | { providerId: string }
   | { error: string; retryable: boolean };
 
-const queuedAlert = "(d.incident_event_id IS NOT NULL OR d.ssl_monitor_id IS NOT NULL)";
+const queuedAlert = "(d.incident_event_id IS NOT NULL OR d.ssl_monitor_id IS NOT NULL OR d.domain_monitor_id IS NOT NULL)";
 const eligible = `n.is_enabled AND n.configuration->>'recipient' = d.recipient AND (
   (d.ssl_monitor_id IS NOT NULL AND n.configuration->'sslExpiry' = 'true'::jsonb AND EXISTS (
     SELECT 1 FROM monitors m JOIN websites w ON w.id = m.website_id
     WHERE m.id = d.ssl_monitor_id AND m.is_enabled AND m.archived_at IS NULL
       AND w.is_active AND w.archived_at IS NULL AND w.base_url = m.target_url
       AND m.ssl_expires_at = d.ssl_expires_at AND d.ssl_expires_at > now()
+  )) OR (d.domain_monitor_id IS NOT NULL AND n.configuration->'domainExpiry' = 'true'::jsonb
+    AND d.domain_expires_at > now() AND d.domain_expires_at = (
+      SELECT m.domain_expires_at FROM monitors m JOIN websites w ON w.id = m.website_id
+      JOIN projects p ON p.id = w.project_id JOIN clients c ON c.id = p.client_id
+      WHERE m.type = 'domain' AND m.is_enabled AND m.archived_at IS NULL AND w.is_active AND w.archived_at IS NULL
+        AND m.target_url = w.base_url AND m.registered_domain = d.domain_name
+        AND c.organization_id = n.organization_id
+      ORDER BY m.last_checked_at DESC NULLS LAST, m.id LIMIT 1
   )) OR EXISTS (
     SELECT 1 FROM incident_events e JOIN incidents i ON i.id = e.incident_id
     WHERE e.id = d.incident_event_id AND i.id = d.incident_id

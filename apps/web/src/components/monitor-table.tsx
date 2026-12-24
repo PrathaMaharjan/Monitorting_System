@@ -1,6 +1,7 @@
 import { Radio } from "lucide-react";
 import Link from "next/link";
 import type { MonitorRow } from "@/lib/monitor-db";
+import { domainCheckLabel } from "@/lib/domain-display";
 import { formatNepalTime } from "@/lib/nepal-time";
 
 export function MonitorTable({ rows, showInterval = false }: { rows: MonitorRow[]; showInterval?: boolean }) {
@@ -29,14 +30,17 @@ export function MonitorTable({ rows, showInterval = false }: { rows: MonitorRow[
       </thead>
       <tbody>
         {rows.map((monitor) => {
-          const status = monitor.is_enabled ? (monitor.last_status ?? "Awaiting check") : "Paused";
-          const tone = monitor.is_enabled ? (monitor.last_status ?? "waiting") : "waiting";
+          const domain = monitor.type === "domain";
+          const status = !monitor.is_enabled ? "Paused" : domain ? domainCheckLabel(monitor.domain_state, monitor.last_status) :
+            monitor.last_status ?? "Awaiting check";
+          const tone = !monitor.is_enabled || (domain && monitor.last_status === "success" && monitor.domain_state !== "registered")
+            ? "waiting" : monitor.last_status ?? "waiting";
           return <tr key={monitor.id}>
             <td><Link className="font-semibold underline" href={`/monitors/${monitor.id}`}>{monitor.name}</Link></td>
             <td>{monitor.website}</td>
             <td className="uppercase">{monitor.type}</td>
             <td><span className={`status-pill ${tone}`}>{status}</span></td>
-            {showInterval && <td>{monitor.interval_seconds} s</td>}
+            {showInterval && <td>{domain ? "24 hours" : `${monitor.interval_seconds} s`}</td>}
             <td>{monitor.http_status ?? "—"}</td>
             <td>{monitor.response_time_ms === null ? "—" : `${monitor.response_time_ms} ms`}</td>
             <td>{monitor.last_checked_at ? formatNepalTime(monitor.last_checked_at) : "—"}</td>

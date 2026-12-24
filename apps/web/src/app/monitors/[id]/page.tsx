@@ -5,6 +5,7 @@ import { Workspace } from "@/components/workspace";
 import { currentUser } from "@/lib/auth";
 import { validId } from "@/lib/catalog";
 import { db } from "@/lib/db";
+import { domainCheckLabel } from "@/lib/domain-display";
 import { monitorHistory } from "@/lib/monitor-db";
 import { formatNepalTime } from "@/lib/nepal-time";
 
@@ -28,6 +29,7 @@ async function HistoryContent({ params, searchParams }: Props) {
   if (!history) notFound();
   const { monitor, checks } = history;
   const ssl = monitor.type === "ssl";
+  const domain = monitor.type === "domain";
   const href = `/monitors/${monitor.id}`;
   const next = checks.length > pageSize ? checks[pageSize - 1].id : null;
 
@@ -46,16 +48,20 @@ async function HistoryContent({ params, searchParams }: Props) {
           <thead><tr>
             <th scope="col">Checked at (Nepal time)</th>
             <th scope="col">Status</th>
-            {ssl ? <><th scope="col">Issuer</th><th scope="col">Expires (Nepal time)</th></> : <th scope="col">HTTP code</th>}
-            <th scope="col">{ssl ? "Handshake time" : "Response time"}</th>
+            {domain ? <><th scope="col">Registered domain</th><th scope="col">Registrar</th></> :
+              ssl ? <th scope="col">Issuer</th> : <th scope="col">HTTP code</th>}
+            {(ssl || domain) && <th scope="col">Expires (Nepal time)</th>}
+            {!domain && <th scope="col">{ssl ? "Handshake time" : "Response time"}</th>}
             <th scope="col">Details</th>
           </tr></thead>
           <tbody>{checks.slice(0, pageSize).map((check) => <tr key={check.id}>
             <td><time dateTime={check.checked_at.toISOString()}>{formatNepalTime(check.checked_at)}</time></td>
-            <td><span className={`status-pill ${check.status}`}>{check.status}</span></td>
-            {ssl ? <><td>{check.issuer ?? "—"}</td><td>{check.expires_at ? formatNepalTime(check.expires_at) : "—"}</td></> :
-              <td>{check.http_status ?? "—"}</td>}
-            <td>{check.response_time_ms === null ? "—" : `${check.response_time_ms} ms`}</td>
+            <td><span className={`status-pill ${domain && check.status === "success" && !check.expires_at ? "waiting" : check.status}`}>
+              {domain ? domainCheckLabel(check.domain_state, check.status) : check.status}</span></td>
+            {domain ? <><td>{check.domain ?? "—"}</td><td>{check.registrar ?? "—"}</td></> :
+              <td>{(ssl ? check.issuer : check.http_status) ?? "—"}</td>}
+            {(ssl || domain) && <td>{check.expires_at ? formatNepalTime(check.expires_at) : "—"}</td>}
+            {!domain && <td>{check.response_time_ms === null ? "—" : `${check.response_time_ms} ms`}</td>}
             <td className="min-w-48 whitespace-normal">{check.error_message ?? "—"}</td>
           </tr>)}</tbody>
         </table>

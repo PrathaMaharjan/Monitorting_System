@@ -98,6 +98,14 @@ After applying the database migrations and restarting the worker, open **SSL cer
 
 Enable **SSL expiry** separately for each recipient under **Settings → Email alerts**. The worker queues one reminder per recipient and certificate in each 30-, 14-, 7-, or 1-day window. A certificate first seen close to expiry uses the current window. Repeated checks in that window do not send duplicate reminders.
 
+## Domain expiration monitoring
+
+Open **Domain expiration** to see registration expiry dates, registrars, and any status published by the registry. The worker checks each active website's registered domain every 24 hours and uses the public RDAP service listed by IANA. Select a website to see its lookup history. A missing public registration or expiry date appears as unavailable, and registry lookup errors do not open uptime incidents. Use your registrar's account dashboard to confirm renewal and auto-renew settings.
+
+For domains without a public expiry date, choose **Set date** and enter the date from your registrar. A manual date takes priority over RDAP, applies to all websites on that registered domain in the workspace, and is interpreted at midnight Nepal time. Choose **Use automatic lookup** to remove it.
+
+Enable **Domain expiry** for a recipient under **Settings → Email alerts** to receive a reminder when a reported date enters the 30-, 14-, 7-, or 1-day window. Websites that share a registered domain in your workspace share the same reminder.
+
 ## Verification
 
 ```sh
