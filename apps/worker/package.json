@@ -19,6 +19,7 @@
     "typescript": "^5"
   },
   "dependencies": {
+    "@aws-sdk/client-cloudwatch": "^3.1197.0",
     "bullmq": "^6.7.15",
     "ioredis": "^6.2.0",
     "ipaddr.js": "^2.5.0",

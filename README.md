@@ -143,6 +143,24 @@ Run `node --env-file=.env --experimental-strip-types infrastructure-agent.mts` o
 
 For a local trial, run `npm run dev` for the web app and use `http://127.0.0.1:3000/api/infrastructure/ingest` as `INFRA_INGEST_URL` in the same `.env`. The readings describe the computer running the agent. For a remote server, use a Sitewatch HTTPS URL reachable from that server. The web endpoint receives samples directly. Shared hosting needs a provider-supported metrics integration if you cannot run the agent on the host.
 
+## AWS CloudWatch monitoring
+
+Sitewatch can read one EC2 instance's [built-in CloudWatch metrics](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/viewing_metrics_with_cloudwatch.html). It displays the last hour of five-minute CPU averages, network byte totals, and EC2 status checks under **AWS CloudWatch**. The worker refreshes the data every five minutes and keeps the last successful readings if a later request fails.
+
+1. Find the instance ID and region in the AWS EC2 console. In Sitewatch, open **AWS CloudWatch** as an administrator and copy the matching website ID.
+2. Give the Sitewatch worker AWS credentials with [`cloudwatch:GetMetricData`](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/permissions-reference-cw.html). Use an IAM role for an AWS-hosted worker or an authorized local AWS profile for development. The AWS SDK uses its [default credentials chain](https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/setting-credentials-node.html).
+3. Set these values in the worker's private environment, then restart the worker.
+
+```dotenv
+CLOUDWATCH_REGION=us-east-1
+CLOUDWATCH_INSTANCE_ID=i-your-instance-id
+CLOUDWATCH_WEBSITE_ID=your-sitewatch-website-id
+# Optional local AWS profile. AWS-hosted workers can use an IAM role.
+# AWS_PROFILE=sitewatch
+```
+
+This sync uses the standard EC2 metrics AWS already collects. Use the Infrastructure agent for host memory and filesystem usage. [CloudWatch API requests may incur charges](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/metrics-classic-getdata.html).
+
 ## Verification
 
 ```sh
