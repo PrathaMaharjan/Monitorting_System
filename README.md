@@ -122,6 +122,23 @@ SENTRY_AUTH_TOKEN=your-private-sentry-api-token
 
 Set the region to `de` for Sentry's EU data region. The worker imports up to 50 unresolved issues seen in the last 14 days every five minutes. Sitewatch stores issue summaries and shows sync errors alongside the last successful results. Full event details and issue investigation remain in Sentry. The Sentry API token belongs in the worker environment.
 
+## Infrastructure monitoring
+
+The infrastructure agent reports CPU usage, memory usage, disk usage on one selected filesystem, and OS uptime from a server you administer. **Infrastructure** shows the latest readings and the last 60 samples from the past seven days. A server shows **No recent heartbeat** after three minutes without a report. A missing heartbeat can mean the agent, network, or server is unavailable.
+
+1. On **Infrastructure** in Sitewatch, copy the ID of the website that runs on the server. Set `INFRA_WEBSITE_ID` in the Sitewatch web service's private environment.
+2. Generate a private agent token with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Set `INFRA_INGEST_TOKEN` on the Sitewatch web service and restart it.
+3. Copy `scripts/infrastructure-agent.mts` to the monitored server. With Node 22.17 or later, supply these values in a private environment file.
+
+```dotenv
+INFRA_INGEST_URL=https://sitewatch.example.com/api/infrastructure/ingest
+INFRA_INGEST_TOKEN=the-same-private-agent-token
+# Optional directory on the disk you want to measure. The default is / on Linux or the current drive root on Windows.
+INFRA_DISK_PATH=/
+```
+
+Run `node --env-file=.env --experimental-strip-types infrastructure-agent.mts` on that server to send one sample. Add `--watch` and run it under your server's process manager to send a sample about every minute. For a local trial on the same computer, the agent also accepts `http://127.0.0.1:3000/api/infrastructure/ingest`. The web endpoint receives the sample directly. Shared hosting needs a provider-supported metrics integration if you cannot run the agent on the host.
+
 ## Verification
 
 ```sh

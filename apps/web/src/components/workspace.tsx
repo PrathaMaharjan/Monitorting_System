@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, Bell, Bug, Building2, CalendarClock, ChartNoAxesColumnIncreasing, FolderKanban, Globe2, LayoutDashboard, LogOut, Mail, Network, Radio, ShieldCheck, Users } from "lucide-react";
+import { Activity, Bell, Bug, Building2, CalendarClock, ChartNoAxesColumnIncreasing, FolderKanban, Globe2, LayoutDashboard, LogOut, Mail, Network, Radio, Server, ShieldCheck, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import type { UserSession } from "@/lib/auth";
 
@@ -8,7 +8,7 @@ export function Brand() {
 }
 
 export function Workspace({ user, organization, section, children }: {
-  user: UserSession; organization: string; section: "Overview" | "Monitors" | "Team" | "Clients" | "Projects" | "Websites" | "API monitors" | "SSL certificates" | "Domain expiration" | "Application errors" | "Incidents" | "Reports" | "Email alerts"; children: ReactNode;
+  user: UserSession; organization: string; section: "Overview" | "Monitors" | "Team" | "Clients" | "Projects" | "Websites" | "API monitors" | "SSL certificates" | "Domain expiration" | "Application errors" | "Infrastructure" | "Incidents" | "Reports" | "Email alerts"; children: ReactNode;
 }) {
   return <div className="workspace">
     <aside className="sidebar">
@@ -22,6 +22,7 @@ export function Workspace({ user, organization, section, children }: {
         <Link href="/ssl-certificates" aria-current={section === "SSL certificates" ? "page" : undefined}><ShieldCheck size={17} /> SSL certificates</Link>
         <Link href="/domains" aria-current={section === "Domain expiration" ? "page" : undefined}><CalendarClock size={17} /> Domain expiration</Link>
         <Link href="/application-errors" aria-current={section === "Application errors" ? "page" : undefined}><Bug size={17} /> Application errors</Link>
+        <Link href="/infrastructure" aria-current={section === "Infrastructure" ? "page" : undefined}><Server size={17} /> Infrastructure</Link>
         <Link href="/incidents" aria-current={section === "Incidents" ? "page" : undefined}><Bell size={17} /> Incidents</Link>
         <Link href="/reports" aria-current={section === "Reports" ? "page" : undefined}><ChartNoAxesColumnIncreasing size={17} /> Reports</Link>
         <p className="nav-label">Catalog</p>
