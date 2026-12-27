@@ -106,6 +106,22 @@ For domains without a public expiry date, choose **Set date** and enter the date
 
 Enable **Domain expiry** for a recipient under **Settings → Email alerts** to receive a reminder when a reported date enters the 30-, 14-, 7-, or 1-day window. Websites that share a registered domain in your workspace share the same reminder.
 
+## Application errors from Sentry
+
+Install the [Sentry SDK for your framework](https://docs.sentry.io/platforms/) in the application that should report errors. Use that application's project DSN and deploy it. Confirm Sentry receives an issue before connecting Sitewatch.
+
+In Sentry, create an [internal integration token](https://docs.sentry.io/api/guides/create-auth-token/) with Issues & Events read access (`event:read`). Open **Application errors** as a Sitewatch administrator and copy the website ID for that application. Set these values in the worker's private environment and restart it.
+
+```dotenv
+SENTRY_REGION=us
+SENTRY_ORG=your-sentry-org-slug
+SENTRY_PROJECT=your-sentry-project-slug
+SENTRY_WEBSITE_ID=your-sitewatch-website-id
+SENTRY_AUTH_TOKEN=your-private-sentry-api-token
+```
+
+Set the region to `de` for Sentry's EU data region. The worker imports up to 50 unresolved issues seen in the last 14 days every five minutes. Sitewatch stores issue summaries and shows sync errors alongside the last successful results. Full event details and issue investigation remain in Sentry. The Sentry API token belongs in the worker environment.
+
 ## Verification
 
 ```sh

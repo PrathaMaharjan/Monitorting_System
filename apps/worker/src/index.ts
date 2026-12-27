@@ -3,10 +3,12 @@ import { redisConnection } from "./redis.js";
 import { createDatabasePool } from "./db.js";
 import { registerUptime, runUptimeJob, uptimeQueueName } from "./uptime.js";
 import { createEmailAlerts } from "./email-alerts.js";
+import { createSentrySync } from "./sentry-issues.js";
 
 const db = createDatabasePool();
 const connection = redisConnection();
 const emailAlerts = createEmailAlerts(db, connection);
+const sentrySync = createSentrySync(db, connection);
 const uptimeQueue = new Queue(uptimeQueueName, { connection });
 const uptimeWorker = new Worker(uptimeQueueName, (job) => runUptimeJob(db, uptimeQueue, job), { connection, concurrency: 8 });
 uptimeQueue.on("error", (error) => console.error("Uptime queue error:", error.message));
@@ -29,7 +31,7 @@ let stopping = false;
 async function shutdown() {
   if (stopping) return;
   stopping = true;
-  await Promise.all([worker.close(), uptimeWorker.close(), emailAlerts?.close()]);
+  await Promise.all([worker.close(), uptimeWorker.close(), emailAlerts?.close(), sentrySync?.close()]);
   await uptimeQueue.close();
   await db.end();
   await connection.quit();
@@ -47,6 +49,11 @@ try {
     console.log(JSON.stringify({ service: "worker", event: "email-alerts-ready", time: new Date().toISOString() }));
   } else {
     console.log(JSON.stringify({ service: "worker", event: "email-alerts-unconfigured" }));
+  }
+  if (sentrySync) {
+    await sentrySync.register().catch(() => console.error("Could not register the Sentry sync schedule."));
+  } else {
+    console.log(JSON.stringify({ service: "worker", event: "sentry-sync-unconfigured" }));
   }
 } catch (error) {
   if (!stopping) {
