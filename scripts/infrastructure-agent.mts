@@ -4,7 +4,6 @@ import { parse as pathParts } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 const reportInterval = 60_000;
-const token = process.env.INFRA_INGEST_TOKEN?.trim();
 const diskPath = process.env.INFRA_DISK_PATH?.trim() || pathParts(process.cwd()).root;
 
 function endpoint(value: string | undefined) {
@@ -64,11 +63,18 @@ async function report(url: URL, credential: string) {
   console.log(`Infrastructure sample recorded at ${new Date().toISOString()}`);
 }
 
-const url = endpoint(process.env.INFRA_INGEST_URL);
-if (!url || !token || !/^[a-f0-9]{64}$/i.test(token)) {
-  console.error("Set INFRA_INGEST_URL to the Sitewatch HTTPS endpoint and INFRA_INGEST_TOKEN to its agent credential.");
-  process.exitCode = 1;
-} else {
+async function main() {
+  if (process.argv.includes("--check")) {
+    console.log(JSON.stringify(await sample(), null, 2));
+    return;
+  }
+  const url = endpoint(process.env.INFRA_INGEST_URL?.trim());
+  if (!url) throw new Error("Set INFRA_INGEST_URL to the Sitewatch ingestion URL. Use HTTPS for a remote server.");
+  const token = process.env.INFRA_INGEST_TOKEN?.trim();
+  if (!token || !/^[a-f0-9]{64}$/i.test(token)) {
+    throw new Error("Set INFRA_INGEST_TOKEN to the same 64-character hexadecimal token used by the Sitewatch web app.");
+  }
+
   const watch = process.argv.includes("--watch");
   do {
     try {
@@ -80,3 +86,8 @@ if (!url || !token || !/^[a-f0-9]{64}$/i.test(token)) {
     if (watch) await delay(reportInterval);
   } while (watch);
 }
+
+void main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : "Could not run the infrastructure agent.");
+  process.exitCode = 1;
+});

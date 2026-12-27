@@ -126,6 +126,8 @@ Set the region to `de` for Sentry's EU data region. The worker imports up to 50 
 
 The infrastructure agent reports CPU usage, memory usage, disk usage on one selected filesystem, and OS uptime from a server you administer. **Infrastructure** shows the latest readings and the last 60 samples from the past seven days. A server shows **No recent heartbeat** after three minutes without a report. A missing heartbeat can mean the agent, network, or server is unavailable.
 
+From `my-app`, run `npm run infra:agent -- --check` to see whether the agent can read metrics on your computer. This prints the sample in your terminal without sending it to Sitewatch.
+
 1. On **Infrastructure** in Sitewatch, copy the ID of the website that runs on the server. Set `INFRA_WEBSITE_ID` in the Sitewatch web service's private environment.
 2. Generate a private agent token with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Set `INFRA_INGEST_TOKEN` on the Sitewatch web service and restart it.
 3. Copy `scripts/infrastructure-agent.mts` to the monitored server. With Node 22.17 or later, supply these values in a private environment file.
@@ -137,7 +139,9 @@ INFRA_INGEST_TOKEN=the-same-private-agent-token
 INFRA_DISK_PATH=/
 ```
 
-Run `node --env-file=.env --experimental-strip-types infrastructure-agent.mts` on that server to send one sample. Add `--watch` and run it under your server's process manager to send a sample about every minute. For a local trial on the same computer, the agent also accepts `http://127.0.0.1:3000/api/infrastructure/ingest`. The web endpoint receives the sample directly. Shared hosting needs a provider-supported metrics integration if you cannot run the agent on the host.
+Run `node --env-file=.env --experimental-strip-types infrastructure-agent.mts` on that server to send one sample. Add `--watch` and run it under your server's process manager to send a sample about every minute. If the server has the full Sitewatch checkout, you can run `npm run infra:agent -- --watch` from its root instead.
+
+For a local trial, run `npm run dev` for the web app and use `http://127.0.0.1:3000/api/infrastructure/ingest` as `INFRA_INGEST_URL` in the same `.env`. The readings describe the computer running the agent. For a remote server, use a Sitewatch HTTPS URL reachable from that server. The web endpoint receives samples directly. Shared hosting needs a provider-supported metrics integration if you cannot run the agent on the host.
 
 ## Verification
 
